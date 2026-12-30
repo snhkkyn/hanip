@@ -1,6 +1,6 @@
 import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks} from './engine.js'
 import {icon,art,avatar,animals} from './art.js'
-import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows} from './view.js'
+import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref} from './view.js'
 const $=q=>document.querySelector(q),main=$('main'),dialog=$('dialog')
 const d=JSON.parse($('#dataset').textContent)
 let s=initial(),historyStack=[],timer
@@ -34,7 +34,7 @@ function change(update,msg){
 }
 function save(msg){
  dialog.close()
- if(location.hash)history.replaceState(null,'','/')
+ if(location.hash)history.replaceState(null,'',appRoot)
  try{localStorage.setItem('hanip-v3',JSON.stringify(s))}catch{msg='이 기기에는 변경 내용을 저장할 수 없어요.'}
  render();if(msg)toast(msg)
 }
@@ -158,7 +158,7 @@ function item(id){
   '<p>'+esc(base.spec)+'</p><p class="note">'+(p.manual?'직접 입력한 가격으로 계산해요.':'일치하는 참가격 자료가 없어요. 한 묶음 가격과 수량을 입력하면 추천과 정산에 반영돼요.')+'</p>'
  modal(p.name,'<div class="hero">'+art(id)+'</div>'+details+(p.manual?'<p>직접 입력 · '+p.qty+p.unit+' / '+money(p.price)+'</p>':'')+
  (p.price?btn('add:'+id,inCart?'한 묶음 더 담기':'한 묶음 담기','green full'):'')+btn('price:'+id,'가격과 포장 수량 입력',p.price?'pale full':'green full')+(p.manual?btn('revert:'+id,'직접 입력 취소'+(!base.price&&inCart?' 및 바구니에서 빼기':''),'bad full'):'')+
- ('<h3>AI 답변에서 언급한 상품</h3>'+evidence+note+'<p>AI 답변의 상품명을 기준으로 판매 규격을 연결했어요. 해당 묶음이 직접 언급된 것은 아닐 수 있어요.</p><a href="/p/'+id+'" target="_blank">상품 근거 페이지 ↗</a>'))
+ ('<h3>AI 답변에서 언급한 상품</h3>'+evidence+note+'<p>AI 답변의 상품명을 기준으로 판매 규격을 연결했어요. 해당 묶음이 직접 언급된 것은 아닐 수 있어요.</p><a href="'+pageHref('p/'+id)+'" target="_blank" rel="noopener">상품 근거 페이지 ↗</a>'))
 }
 function catalog(){
  modal('상품 담기','<p>참가격 조사 평균을 사용해요. 가격이 없는 상품은 직접 입력하면 담을 수 있어요.</p>'+products(d,s).map(p=>'<div class="choice">'+btn('item:'+p.id,art(p.id)+'<span><b>'+p.label+'</b><small>'+(p.price?p.qty+p.unit+' · '+money(p.price)+(p.manual?' *':''):'가격 입력 필요')+'</small></span>','line')+btn((p.price?'add:':'price:')+p.id,p.price?icon('plus'):'입력','pale',p.label+(p.price?' 추가':' 가격 입력'))+'</div>').join('')+note)
@@ -262,7 +262,7 @@ function library(){
 }
 function share(){
  modal('바구니 공유하기','<p>링크에 팀원 이름, 취향, 바구니와 직접 입력한 가격이 포함돼요. 공유한 시점의 사본이 열립니다.</p><p>로컬 주소로 공유하면 같은 컴퓨터에서만 열려요.</p><textarea readonly aria-label="공유 링크"></textarea>'+btn('copy',icon('link')+'링크 복사','green full'))
- $('textarea').value=location.origin+'/#'+encodeURIComponent(JSON.stringify(s))
+ $('textarea').value=location.origin+appRoot+'#'+encodeURIComponent(JSON.stringify(s))
 }
 async function copy(){
  const box=$('textarea')

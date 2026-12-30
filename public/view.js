@@ -26,7 +26,10 @@ export function settlement(d,s){
 }
 export const ext=(url,name)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)} ↗</a>`
 export const original=(t,week)=>t.pending?'선택 필요':'<span class="source-question">'+ext('https://www.genrank.com/ko-kr/q/'+t.slug,t.q)+' <time>'+(t.archive||week)+' 측정 주차</time></span>'
-export const proof=(d,t)=>t.pending?'':original(t,d.week)+'<a class="proof" href="/q/'+t.slug+'" target="_blank" rel="noopener">API 근거 보기 ↗</a>'
+// Node serves at /, while GitHub Pages places this module under /hanip/.
+export const appRoot=import.meta.url.startsWith('file:')?'/':new URL('.',import.meta.url).pathname
+export const pageHref=(route,root=appRoot)=>root+route+(route&&root!=='/'?'/':'')
+export const proof=(d,t)=>t.pending?'':original(t,d.week)+'<a class="proof" href="'+pageHref('q/'+t.slug)+'" target="_blank" rel="noopener">API 근거 보기 ↗</a>'
 export const btn=(a,label,cl='',alt='')=>`<button type="button" data-do="${a}" class="${cl}" ${alt?'aria-label="'+esc(alt)+'" title="'+esc(alt)+'"':''}>${label}</button>`
 export const categories={'products-food-snacks':'과자','products-food-coffee':'커피','products-food-energy-drinks':'음료','products-food-water':'생수','products-food-instant':'라면'}
 export const product=(d,s,id)=>products(d,s).find(x=>x.id===id)

@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {staticSite,site} from './pages.mjs'
+import {pageHref} from './public/view.js'
 import assert from 'node:assert/strict'
 import d from './data.json' with {type:'json'}
 import {build,message} from './server.mjs'
@@ -7,6 +9,36 @@ import {migrate,minimum,weekly,initial,setPrice,restorePrices,valid,analyze,solu
 import {view,header,foot,settlement,selectPreference,preferenceRows} from './public/view.js'
 import {enough,project,updateWeek} from './refresh.mjs'
 const basic=()=>{const s=initial();s.budget=55000;s.people=s.people.map(p=>p.slice(0,3));return s}
+test('GitHub Pages의 모든 HTML은 첫 응답에 본문, 출처, 고유 주소와 검색 정보를 포함한다',()=>{
+ const files=staticSite()
+ const pages=[...files.keys()].filter(k=>k.endsWith('/index.html')||k==='index.html')
+ assert.equal(pages.length,31)
+ assert.equal(files.size,40)
+ assert.ok(files.has('.nojekyll'))
+ assert.ok(files.get('share.png').length>1000)
+ assert.equal(pageHref('',site.pathname),'/hanip/')
+ assert.equal(pageHref('p/pie',site.pathname),'/hanip/p/pie/')
+ assert.equal(pageHref('q/example','/'),'/q/example')
+ const titles=new Set()
+ for(const name of pages){
+  const html=files.get(name),url=site.href+name.slice(0,-10)
+  titles.add(html.match(/<title>(.*?)<\/title>/)[1])
+  assert.ok(html.includes('rel="canonical" href="'+url+'"'))
+  assert.ok(html.includes('property="og:url" content="'+url+'"'))
+  assert.ok(html.includes('property="og:image" content="'+site.href+'share.png"'))
+  assert.ok(files.get('sitemap.xml').includes('<loc>'+url+'</loc>'))
+  assert.match(html,/<main[^>]*>[\s\S]*?<h1>/)
+  assert.match(html,/출처: GenRank.com/)
+  assert.doesNotMatch(html,/noindex|localhost|127\.0\.0\.1|API_KEY|Bearer /i)
+  for(const [,ref] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)){
+   assert.ok(ref.startsWith(site.pathname),ref)
+   assert.ok(files.has(ref.slice(site.pathname.length)+(ref.endsWith('/')?'index.html':'')),ref)
+  }
+ }
+ assert.equal(titles.size,pages.length)
+ assert.ok(files.get('index.html').includes('51,212원'))
+ assert.ok(files.get('index.html').includes('src="/hanip/app.js"'))
+})
 const scenario=(topics,cart,budget=65000,custom={})=>({...basic(),people:topics.map((t,i)=>['팀원'+i,t,i]),cart,budget,custom})
 test('샘플을 실제 가격과 언급으로 계산',()=>{
  const s=basic()

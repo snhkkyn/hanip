@@ -8,7 +8,8 @@ import {art,crumb} from './public/art.js'
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
 const port=Number(process.env.PORT||4177)
 const origin=process.env.PUBLIC_ORIGIN?new URL(process.env.PUBLIC_ORIGIN).origin:'http://127.0.0.1:'+port
-const assets=['engine.js','view.js','app.js','art.js','style.css']
+export {origin}
+export const assets=['engine.js','view.js','app.js','art.js','style.css']
 let pages=new Map()
 const key=x=>'/p/'+x.id
 const link=(path,t)=>'<a href="'+path+'">'+esc(t)+'</a>'
@@ -60,7 +61,7 @@ export function build(raw=read('data.json'),state=localState()){
  last=d;warning=status;stamp=raw;pages=fresh
  return pages
 }
-const logo=crumb().replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')
+export const logo=crumb().replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')
 const social='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630"><rect width="1200" height="630" fill="#365cdb"/>'+crumb().replace('<svg ','<svg x="70" y="150" width="310" height="310" color="#ffdf72" ')+'<text x="420" y="290" font-size="122" fill="#ffda69" font-family="sans-serif" font-weight="900">한입만</text><text x="420" y="400" font-size="58" fill="white" font-family="sans-serif">우리 팀 간식 바구니</text></svg>'
 export function handler(req,res){
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; frame-ancestors 'self'; base-uri 'none'; object-src 'none'"});res.end(data)}
