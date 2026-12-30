@@ -1,0 +1,9 @@
+.env
+.env.*
+*.csv
+*.tmp
+*.log
+.refresh.lock
+.refresh-state.json
+__pycache__/
+node_modules/
