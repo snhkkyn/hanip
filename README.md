@@ -1,6 +1,6 @@
 # 한입만
 
-[한입만 사용하기](https://snhkkyn.github.io/hanip/) · [상품별 근거 보기](https://snhkkyn.github.io/hanip/guide/)
+[한입만 사용하기](https://snhkkyn.github.io/hanip/) · [시연 영상 보기 (1분 48초)](https://youtu.be/6AdTpfMMRjs) · [상품별 근거 보기](https://snhkkyn.github.io/hanip/guide/)
 
 **과자를 더 샀는데 왜 한 명은 빈손일까?**
 
