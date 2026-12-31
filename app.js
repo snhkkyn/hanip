@@ -1,9 +1,10 @@
-import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks} from './engine.js'
-import {icon,art,avatar,animals} from './art.js'
-import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref} from './view.js'
+import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,basketPuzzle,savedComparison} from './engine.js'
+import {cardFacts,cardSVG,cardPNG} from './card.js'
+import {icon,art,avatar,picnic,animals} from './art.js'
+import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref,credit,weekPanel} from './view.js'
 const $=q=>document.querySelector(q),main=$('main'),dialog=$('dialog')
 const d=JSON.parse($('#dataset').textContent)
-let s=initial(),historyStack=[],timer
+let s=initial(),historyStack=[],timer,releaseCard
 function toast(t){
  const bar=$('#notice')
  bar.textContent=t;bar.hidden=false;clearTimeout(timer)
@@ -15,10 +16,16 @@ function restore(){
  try{
   const saved=location.hash?decodeURIComponent(location.hash.slice(1)):(localStorage.getItem('hanip-v3')||localStorage.getItem('hanip-v2')||localStorage.getItem('hanip-v1'))
   if(saved){
-   const obj=migrate(JSON.parse(saved),d)
+   const challenge=location.hash&&saved.startsWith('quiz:')
+   const raw=JSON.parse(challenge?saved.slice(5):saved)
+   const week=raw?.quizWeek
+   const obj=migrate(raw,d)
+   if(challenge)delete obj.quizWeek
    if(!valid(obj,d))throw Error()
    s=obj
-   if(location.hash)toast('공유받은 바구니를 열었어요. 수정하면 이 기기에 저장돼요.')
+   if(challenge&&week!==d.week)toast('측정 주차가 바뀌어 최신 바구니를 보여드려요.')
+   else if(challenge)queueMicrotask(()=>laboratory(true))
+   else if(location.hash)toast('공유받은 바구니를 열었어요. 수정하면 이 기기에 저장돼요.')
   }
  }catch{toast('저장된 바구니를 열 수 없어 예시를 보여드려요.')}
  render()
@@ -39,6 +46,7 @@ function save(msg){
  render();if(msg)toast(msg)
 }
 function modal(title,body){
+ releaseCard?.()
  dialog.innerHTML=`<div class="head"><h2 id="dlg-title">${esc(title)}</h2>${btn('close',icon('close'),'round','닫기')}</div>${body}`
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0;dialog.querySelector('input,select,button')?.focus({preventScroll:true})
@@ -54,9 +62,9 @@ function form(title,fields,action,submit='저장하기',more=''){
  }
 }
 const field=(name,label,v,limit,num=false)=>`<label>${label}<input required name="${name}" value="${esc(v||'')}" ${num?'type="number" min="1" step="1" max="'+limit+'" inputmode="numeric"':'maxlength="'+limit+'"'}></label>`
-const note='<p class="note">출처: GenRank.com · API 답변에서 상품명이 언급된 곳을 셉니다. 언급이 구매 추천이나 품질을 보장하지 않아요.</p>'
+const note='<p class="note">'+credit+' · API 답변에서 상품명이 언급된 곳을 셉니다. 언급이 구매 권유이나 품질을 보장하지 않아요.</p>'
 const model=m=>({'anthropic/claude-haiku-5.5':'Claude','google/gemini-3.5-flash-lite':'Gemini','openai/gpt-6-luna':'ChatGPT','serpapi/google-ai-mode':'구글 AI 모드','serpapi/bing-copilot':'Bing Copilot','google/gemini-3.6-flash':'Gemini','serpapi/google-ai-overview':'구글 AI 개요','serpapi/naver-ai-mode':'네이버 AI탭','serpapi/naver-ai-overview':'네이버 AI 브리핑'}[m]||m)
-const source=t=>'<p>출처: GenRank.com</p>'+proof(d,t)
+const source=t=>'<p>'+credit+'</p>'+proof(d,t)
 const hit=(t,id)=>t.hits[id].length+'/'+t.models.length+'곳 · '+t.hits[id].map(i=>esc(model(t.models[i]))).join(', ')
 function member(i){
  const current=s.people[i]
@@ -75,7 +83,7 @@ function member(i){
   <div class="pref-title"><h3>먹고 싶은 간식</h3><div class="tally" aria-live="polite"></div></div>
   <p class="pref-help">종류별로 하나씩 골라요. 별표를 누르면 필수가 바뀌어요.</p>
   <div class="flavors">${preferenceRows(d)}</div>
-  <div class="pick-info"><span>출처: GenRank.com</span><button type="button" aria-expanded="false" aria-controls="evidence-more">API 근거 ${icon('right')}</button></div>
+  <div class="pick-info"><span>${credit}</span><button type="button" aria-expanded="false" aria-controls="evidence-more">API 근거 ${icon('right')}</button></div>
   <div class="active-question"></div>
   <div id="evidence-more" hidden></div>
  </div>
@@ -155,7 +163,7 @@ function item(id){
  const evidence=d.topics.filter(t=>t.hits[id]).map(t=>'<div class="row"><b>'+t.label+'</b> · '+proof(d,t)+'<small>'+hit(t,id)+'</small></div>').join('')
  const details=base.price?
   '<p>'+esc(base.spec)+' · '+base.qty+base.unit+' 기준 '+money(base.price)+'</p><p class="note">한국소비자원 참가격 · '+d.priceDate+' 조사<br>판매가격 '+base.survey.count+'건의 단순 평균이에요.</p>':
-  '<p>'+esc(base.spec)+'</p><p class="note">'+(p.manual?'직접 입력한 가격으로 계산해요.':'일치하는 참가격 자료가 없어요. 한 묶음 가격과 수량을 입력하면 추천과 정산에 반영돼요.')+'</p>'
+  '<p>'+esc(base.spec)+'</p><p class="note">'+(p.manual?'직접 입력한 가격으로 계산해요.':'일치하는 참가격 자료가 없어요. 한 묶음 가격과 수량을 입력하면 조합과 정산에 반영돼요.')+'</p>'
  modal(p.name,'<div class="hero">'+art(id)+'</div>'+details+(p.manual?'<p>직접 입력 · '+p.qty+p.unit+' / '+money(p.price)+'</p>':'')+
  (p.price?btn('add:'+id,inCart?'한 묶음 더 담기':'한 묶음 담기','green full'):'')+btn('price:'+id,'가격과 포장 수량 입력',p.price?'pale full':'green full')+(p.manual?btn('revert:'+id,'직접 입력 취소'+(!base.price&&inCart?' 및 바구니에서 빼기':''),'bad full'):'')+
  ('<h3>AI 답변에서 언급한 상품</h3>'+evidence+note+'<p>AI 답변의 상품명을 기준으로 판매 규격을 연결했어요. 해당 묶음이 직접 언급된 것은 아닐 수 있어요.</p><a href="'+pageHref('p/'+id)+'" target="_blank" rel="noopener">상품 근거 페이지 ↗</a>'))
@@ -187,7 +195,7 @@ function solve(){
    const why=id?product(d,s,id).label+' · AI '+q.models.length+'곳 중 '+q.hits[id].length+'곳 언급':prior?'변경 후 제외':'아직 미반영'
    return '<div class="row reason"><b>'+esc(s.people[k][0])+' · '+(must?'필수':'희망')+' · '+why+'</b>'+proof(d,q)+'</div>'
   }).join('')
-  return `<section class="option"><h3>${i?'한 묶음만 교체':'필수 반영'} · ${a.count}명 → ${o.count}명</h3>${o.wanted?'<p class="reward">희망 '+a.wishes+'개 → '+o.wishes+'개 · '+(o.total===a.total?'금액 동일':money(Math.abs(o.total-a.total))+(o.total>a.total?' 추가':' 절약'))+'</p>':''}${o.remove.length?'<p class="red">빼기　'+parts(o.remove)+'</p>':''}${o.add.length?'<p class="positive">담기　'+parts(o.add)+'</p>':''}<strong>${money(a.total)} → ${money(o.total)}</strong>${people?'<p class="credit">출처: GenRank.com</p>'+people:''}${btn('apply:'+i,'이 조합으로 변경','green full')}</section>`
+  return `<section class="option"><h3>${i?'한 묶음만 교체':'필수 반영'} · ${a.count}명 → ${o.count}명</h3>${o.wanted?'<p class="reward">희망 '+a.wishes+'개 → '+o.wishes+'개 · '+(o.total===a.total?'금액 동일':money(Math.abs(o.total-a.total))+(o.total>a.total?' 추가':' 절약'))+'</p>':''}${o.remove.length?'<p class="red">빼기　'+parts(o.remove)+'</p>':''}${o.add.length?'<p class="positive">담기　'+parts(o.add)+'</p>':''}<strong>${money(a.total)} → ${money(o.total)}</strong>${people?'<p class="credit">'+credit+'</p>'+people:''}${btn('apply:'+i,'이 조합으로 변경','green full')}</section>`
  }).join('')+alternative(opts[0])+(missingPrices(d,s).length?btn('gaps','다른 팀원의 간식 가격 입력','pale full'):'')+note+'<p>필수를 받는 인원을 먼저 늘리고, 같은 인원이면 희망을 더 많이 담아요. 그다음 기존 배정과 변경 수를 고려해요.</p>')
 }
 function prices(){
@@ -196,7 +204,7 @@ function prices(){
  form('실제 구매가로 계산하기','<p>한 묶음의 가격과 낱개 수를 적어 주세요. 수량은 나눠 먹을 수 있는 단위로 입력하세요.</p>'+fields+'<div class="recalc" aria-live="polite"></div>',entries=>change(v=>{
   for(const p of a.goods){
    const price=+entries[p.id+'price'],qty=+entries[p.id+'qty']
-   if(p.price!==price||p.qty!==qty)v.custom[p.id]=[price,qty]
+   if(p.price!==price||p.qty!==qty)setPrice(v,p.id,price,qty)
   }
  }),'이 가격으로 적용',a.goods.some(p=>p.manual&&p.survey)?btn('defaults','참가격이 있는 상품만 복원','quiet full'):'')
  const formEl=dialog.querySelector('form')
@@ -209,7 +217,7 @@ function prices(){
 }
 function bill(){
  const {lines,total,text}=settlement(d,s)
- modal('나누고 정산하기','<p>상품마다 취향이 맞는 사람끼리 나눈 예시예요. 주인이 없는 상품은 공용으로 남겨요.</p>'+lines.map(([name,cost,units])=>'<div class="row"><b>'+esc(name)+'</b><strong>'+cost+'</strong><small>'+esc(units)+'</small></div>').join('')+'<h3>총 '+money(total)+'</h3>'+btn('copy','정산 내역 복사','green full')+'<small>사람별 분담금과 상품별 수량·금액을 복사해요.</small><textarea hidden aria-label="정산 내역" data-settlement></textarea>')
+ modal('나누고 정산하기',(s.binExample&&s.cart.bin?'<p class="reward">빈츠 한 묶음은 예시 가격 4,200원이에요. 정산 전 구매가를 확인하세요.</p>':'')+'<p>상품마다 취향이 맞는 사람끼리 나눈 예시예요. 주인이 없는 상품은 공용으로 남겨요.</p>'+lines.map(([name,cost,units])=>'<div class="row"><b>'+esc(name)+'</b><strong>'+cost+'</strong><small>'+esc(units)+'</small></div>').join('')+'<h3>총 '+money(total)+'</h3>'+btn('copy','정산 내역 복사','green full')+'<small>사람별 분담금과 상품별 수량·금액을 복사해요.</small><textarea hidden aria-label="정산 내역" data-settlement></textarea>')
  $('textarea').value=text
 }
 function alternative(best){
@@ -234,7 +242,7 @@ function showWeek(){
   const desc=id?product(d,s,id).label+' · '+hit(t,id):'미반영'
   return '<div class="row"><b>'+esc(name)+' · '+t.label+'</b> '+proof(d,t)+'<small>'+desc+'</small></div>'
  }).join('')
- modal('우리 팀의 주간 변화',summary+changes+'<h3>현재 배정</h3>'+rows+(solutions(d,s).length?btn('solve','추천 조합 보기','green full'):'')+note)
+ modal('우리 팀의 주간 변화',summary+(fortnight(d,s).past?btn('fortnight','최근 조합 찾기','green full'):'')+changes+'<h3>현재 배정</h3>'+rows+(solutions(d,s).length?btn('solve','바구니 고치기 보기','green full'):'')+note)
 }
 function readTeams(){
  try{
@@ -248,20 +256,23 @@ function writeTeams(entries){
 }
 function bookmark(){
  const list=readTeams().filter(r=>JSON.stringify(r.basket)!==JSON.stringify(s))
- if(writeTeams([{week:d.week,basket:s},...list].slice(0,5)))library()
+ if(writeTeams([{week:d.week,basket:s,both:fortnight(d,s).stability?.both},...list].slice(0,5)))library()
 }
 function loadTeam(i,onlyTeam){
  const entry=readTeams()[i]
  if(!entry)return library()
- change(v=>{Object.assign(v,structuredClone(entry.basket));if(onlyTeam){v.cart={};v.custom={};v.pending={}}},'현재 주차와 가격으로 다시 계산했어요.')
+ change(v=>{delete v.binExample;Object.assign(v,structuredClone(entry.basket));if(onlyTeam){delete v.binExample;v.cart={};v.custom={};v.pending={}}},'현재 주차와 가격으로 다시 계산했어요.')
 }
 function library(){
  const list=readTeams()
- const entries=list.map(({week,basket},i)=>'<div class="row"><b>'+esc(basket.title)+'</b><small>'+esc(week)+' 주차 · '+money(basket.budget)+'</small><p>'+basket.people.map(p=>esc(p[0])).join(' · ')+'</p><div class="tools">'+btn('load:'+i,'전체 열기','pale')+btn('team:'+i,'팀과 예산만','pale')+btn('forget:'+i,'목록에서 삭제','quiet')+'</div></div>').join('')
- modal('내 팀','<p>이 기기에 최근 5개까지 보관해요. 다시 열면 최신 확정 주차로 계산해요. 직접 입력한 가격은 전체 열기에서만 유지돼요.</p>'+btn('bookmark','현재 팀과 바구니 보관','green full')+'<h3>보관한 바구니</h3>'+(entries||'<p>아직 보관한 팀이 없어요.</p>')+btn('week','이번 주 근거 확인','quiet full'))
+ const entries=list.map((record,i)=>{
+  const {week,basket}=record
+  return '<div class="row"><b>'+esc(basket.title)+'</b><small>저장 '+esc(week)+' · 예산 '+money(basket.budget)+'</small><p>'+basket.people.map(p=>esc(p[0])).join(' · ')+'</p><p>'+savedComparison(d,basket,record)+'</p><div class="tools">'+btn('load:'+i,'이 바구니 다시 쓰기','pale')+btn('team:'+i,'팀과 예산만','pale')+btn('forget:'+i,'목록에서 삭제','quiet')+'</div></div>'
+ }).join('')
+ modal('내 팀','<p>이 기기에 최근 5개까지 보관해요. 다음 측정 자료가 반영되면 저장 당시와 두 주 연속 충족 인원을 비교해요. 직접 입력한 가격은 전체 열기에서만 유지돼요.</p>'+btn('bookmark','현재 팀과 바구니 보관','green full')+'<h3>보관한 바구니</h3>'+(entries||'<p>아직 보관한 팀이 없어요.</p>')+btn('week','이번 주 근거 확인','quiet full'))
 }
 function share(){
- modal('바구니 공유하기','<p>링크에 팀원 이름, 취향, 바구니와 직접 입력한 가격이 포함돼요. 공유한 시점의 사본이 열립니다.</p><p>로컬 주소로 공유하면 같은 컴퓨터에서만 열려요.</p><textarea readonly aria-label="공유 링크"></textarea>'+btn('copy',icon('link')+'링크 복사','green full'))
+ modal('바구니 공유하기',(fortnight(d,s).past?btn('card','이름 없이 결과 카드 공유','pale full')+'<h3>바구니 링크</h3>':'')+'<p>링크에 팀원 이름, 취향, 바구니와 직접 입력한 가격이 포함돼요. 공유한 시점의 사본이 열립니다.</p><p>로컬 주소로 공유하면 같은 컴퓨터에서만 열려요.</p><textarea readonly aria-label="공유 링크"></textarea>'+btn('copy',icon('link')+'링크 복사','green full'))
  $('textarea').value=location.origin+appRoot+'#'+encodeURIComponent(JSON.stringify(s))
 }
 async function copy(){
@@ -272,12 +283,14 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-do]')
  if(!b)return
  const [a,id]=b.dataset.do.split(':'),i=Number(id)
- const actions={
+ const actions={more:()=>modal("바구니 더보기",'<div class="more-controls">'+$(".under").innerHTML+'</div>'+$(".insight details").outerHTML+'<div class="more-source">'+$("footer").innerHTML+'</div>'),lab:laboratory,fortnight:()=>twoWeeks(s),keepPair,
+ card:()=>showCard(s,false),'pair-card':()=>showCard(pairDraft,true),
+ 'pair-price':()=>pairPrice(id),'back-pair':()=>twoWeeks(pairDraft),
  prices,defaults:()=>change(v=>restorePrices(v,d)),dismiss:()=>change(v=>delete v.pending[id]),week:showWeek,library,bookmark,cheapest,load:()=>loadTeam(i,false),team:()=>loadTeam(i,true),
  forget:()=>{const entries=readTeams();entries.splice(i,1);if(writeTeams(entries))library()},
  close:()=>dialog.close(),catalog,solve,gaps,share,copy,split:bill,
  undo:()=>{s=historyStack.pop();save('직전 변경을 취소했어요.')},
- help:()=>modal('한입만 사용 방법','<h3>1. 이름과 취향을 바꿔요</h3><p>처음 고른 간식은 필수, 다른 종류는 희망이에요. 별표로 필수를 바꾸고 선택한 항목을 다시 누르면 취소돼요.</p><h3>2. 예산을 정하고 상품을 담아요</h3><p>간식 목록에서 가격이 없는 상품은 직접 입력해 담으세요. 합계 옆 가격 수정에서 구매가와 포장 수량을 바꿀 수 있어요. 수량은 묶음 기준이고 *는 직접 입력한 값이에요.</p><h3>3. 빠진 사람이 있는지 확인해요</h3><p>팀원 이름을 누르면 근거가 나와요. 조합을 적용한 뒤 정산 화면에서 사람별 분담금과 상품별 금액을 복사하세요.</p>'+btn('basis','취향 반영 기준','pale full')+btn('reset','예시로 초기화','quiet full')),
+ help:()=>modal('한입만 사용 방법','<h3>1. 이름과 취향을 바꿔요</h3><p>처음 고른 간식은 필수, 다른 종류는 희망이에요. 별표로 필수를 바꾸고 선택한 항목을 다시 누르면 취소돼요.</p><h3>2. 예산을 정하고 상품을 담아요</h3><p>간식 목록에서 가격이 없는 상품은 직접 입력해 담으세요. 합계 옆 가격 수정에서 구매가와 포장 수량을 바꿀 수 있어요. 수량은 묶음 기준이고 *는 직접 입력한 값이에요.</p><h3>3. 빠진 사람이 있는지 확인해요</h3><p>팀원 옆 원문에서 GenRank 질문을 확인해요. 조합을 적용한 뒤 정산 화면에서 사람별 분담금과 상품별 금액을 복사하세요.</p><h3>4. 두 주 모두 맞는지 비교해요</h3><p>최근 조합 찾기에서 같은 사람이 두 번 모두 필수 상품을 받는지 확인하세요. 결과 카드는 이름과 금액을 빼고 이미지로 공유해요. 내 팀에 저장하면 다음 측정 자료가 반영된 뒤 다시 비교할 수 있어요.</p>'+btn('basis','취향 반영 기준','pale full')+btn('reset','예시로 초기화','quiet full')),
  basis:()=>modal('취향 반영 기준','<p>필수는 한 사람당 하나이고, 다른 종류에서 고른 희망은 여유가 있을 때 추가해요. 팀원이 고른 질문에 대한 AI 답변에서 언급된 상품이 바구니에 있고, 그중 한 개 이상을 배정할 수 있으면 반영으로 표시해요.</p><p>사람마다 한 개씩 먼저 배정해 최대한 많이 챙겨요. 같은 상품의 남은 수량은 정산할 때 나눠요.</p>'+note+d.topics.filter(t=>!t.pending).map(t=>'<div class="row"><b>'+t.label+'</b> · '+proof(d,t)+'</div>').join('')),
  reset:()=>modal('예시로 초기화할까요?','<p>바구니와 팀원, 직접 입력한 가격을 처음 상태로 되돌려요.</p>'+btn('clear','초기화','green full')+btn('close','취소','full')),
  clear:()=>{historyStack.push(s);s=initial();save()},
@@ -292,7 +305,7 @@ document.addEventListener('click',e=>{
  person:()=>member(i),new:()=>member(s.people.length),del:()=>change(v=>v.people.splice(i,1)),
  why:()=>evidence(i),item:()=>item(id),
  price:()=>{const p=product(d,s,id);form(p.label,'<p>'+esc(p.spec)+(s.pending?.[id]?' · 기존 '+s.pending[id]+'묶음':'')+'</p>'+field('price','한 묶음 가격 (원)',p.price,999999,true)+field('qty','묶음당 수량 ('+p.unit+')',p.qty,2000,true),o=>change(v=>setPrice(v,id,+o.price,+o.qty)),s.cart[id]?'변경하기':'저장하고 담기')},
- revert:()=>change(v=>{delete v.custom[id];if(!d.items.find(p=>p.id===id).price)delete v.cart[id]}),
+ revert:()=>change(v=>{if(id==='bin')delete v.binExample;delete v.custom[id];if(!d.items.find(p=>p.id===id).price)delete v.cart[id]}),
  add:()=>s.cart[id]>=20?modal('수량 제한','<p>상품마다 최대 20묶음까지 담을 수 있어요.</p>'):change(v=>v.cart[id]=(v.cart[id]||0)+1),
  sub:()=>change(v=>{if(!--v.cart[id])delete v.cart[id]}),
  apply:()=>change(v=>v.cart=solutions(d,s)[i].cart,'바구니를 변경했어요.')
@@ -300,3 +313,256 @@ document.addEventListener('click',e=>{
  actions[a]?.()
 })
 dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()})
+
+// Try supplier prices in isolation. Closing the dialog leaves the saved team untouched.
+let pairDraft
+// Keep a before/after comparison only while this exact applied basket is active.
+const appliedOrders=new WeakMap()
+function twoWeeks(draft){
+ const r=fortnight(d,draft,true)
+ if(!r.past)return showWeek()
+ pairDraft=draft
+ modal('두 주 모두 맞는 조합',weekPanel(d,draft,r))
+ const root=$('#pair-prices')
+ if(!root)return
+ const required=r.plan.unknown
+ const others=r.unpriced.filter(p=>!required.includes(p))
+ const inputFor=p=>btn('pair-price:'+p.id,p.label+' 가격 입력','pale')
+ const trial=required.find(p=>p.id==='bin'&&p.qty===24)
+ root.innerHTML=required.map(inputFor).join('')+
+  (trial?btn('trial','빈츠 4,200원 예시로 계산','quiet full'):'')+
+  (draft!==s?btn('edit-trial','입력한 가격 다시 확인','quiet full'):'')+
+  (others.length?'<details><summary>다른 상품 가격 입력</summary>'+others.map(inputFor).join('')+'</details>':'')
+ root.onclick=e=>{
+  const target=e.target.closest('button')
+  if(!target)return
+  const [cmd,id]=target.dataset.do.split(':')
+  if(cmd==='trial'&&trial){
+   const v=structuredClone(draft)
+   v.custom.bin=[4200,24];v.binExample=true
+   twoWeeks(v)
+  }
+  if(cmd==='edit-trial'){
+   const edited=products(d,draft).filter(p=>p.manual&&!s.custom[p.id])
+   modal('비교 중인 가격',edited.map(p=>btn('pair-price:'+p.id,p.label+' · '+money(p.price)+' / '+p.qty+p.unit,'pale full')).join('')+btn('back-pair','조합으로 돌아가기','quiet full'))
+  }
+ }
+}
+function pairPrice(id){
+ const p=product(d,pairDraft,id)
+ form(p.label+' 가격과 수량','<p>'+esc(p.spec)+' · 적용 전까지 기존 바구니는 그대로예요.</p>'+
+  field('price','한 묶음 가격 (원)',p.price,999999,true)+field('qty','한 묶음 수량 ('+p.unit+')',p.qty,2000,true),o=>{
+   const v=structuredClone(pairDraft)
+   v.custom[id]=[+o.price,+o.qty]
+   if(id==='bin')delete v.binExample
+   twoWeeks(v)
+  },'이 가격으로 비교',btn('back-pair','조합으로 돌아가기','quiet full'))
+}
+function keepPair(){
+ const r=fortnight(d,pairDraft,true)
+ if(r.status!=='ready')return
+ if(d.items.every(p=>s.cart[p.id]===r.plan.cart[p.id]))return bill()
+ change(v=>{
+  for(const id of Object.keys(r.plan.cart)){
+   if(pairDraft.custom[id])setPrice(v,id,...pairDraft.custom[id])
+  }
+  if(pairDraft.binExample&&r.plan.cart.bin)v.binExample=true
+  v.cart=r.plan.cart
+ },'두 주 조합을 담았어요. 이번 주 기준으로 정산할 수 있어요.')
+ if(s.cart===r.plan.cart)appliedOrders.set(s,{basket:pairDraft,result:r})
+}
+
+async function showCard(basket,fromPanel){
+ const result=fortnight(d,basket,true)
+ const facts=cardFacts(d,basket,result,appliedOrders.get(basket))
+ if(!facts)return showWeek()
+ const svg=cardSVG(facts)
+ const refs=[...new Set(basket.people.map(p=>p[1]))].map(j=>proof(d,d.topics[j])).join('')
+ const action=fromPanel?btn('back-pair','조합으로 돌아가기','quiet'):btn('fortnight',result.both?'두 주 배정 확인':'최근 조합 찾기','quiet')
+ modal('결과 카드 공유',
+  '<div class="share-card"><div class="preview-card"></div><p class="export-note" role="status">이미지를 준비하고 있어요.</p>'+
+  '<div class="export-actions"></div><div class="card-next">'+action+(fromPanel?'':btn('bookmark','다음 주문에 비교','quiet'))+'</div>'+
+  '<details class="pair-evidence"><summary>GenRank 질문 원문과 측정일</summary><p>'+facts.dates+'</p>'+refs+'</details></div>')
+ const panel=dialog.querySelector('.share-card')
+ const preview=panel.querySelector('.preview-card')
+ const note=panel.querySelector('.export-note')
+ const actions=panel.querySelector('.export-actions')
+ const label='간식 취향 안정성 · '+facts.dates+' · '+facts.rows.map(([name,count])=>name+' '+count+'/'+facts.n+'명').join(', ')+' · '+facts.fact.lines.join(', ')
+ const img=document.createElement('img')
+ const quick=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
+ releaseCard=()=>{URL.revokeObjectURL(quick);releaseCard=null}
+ img.alt=label;img.src=quick
+ preview.append(img)
+ let blob
+ try{blob=await cardPNG(svg)}
+ catch{blob=new Blob([svg],{type:'image/svg+xml'})}
+ if(!dialog.open||!panel.isConnected)return
+ const png=blob.type==='image/png'
+ const filename='hanip-'+d.week+(png?'.png':'.svg')
+ const url=URL.createObjectURL(blob)
+ releaseCard=()=>{URL.revokeObjectURL(url);releaseCard=null}
+ img.src=url
+ URL.revokeObjectURL(quick)
+ const download=document.createElement('a')
+ download.href=url;download.download=filename
+ download.textContent=png?'PNG 저장':'SVG 저장'
+ actions.append(download)
+ const privacy='이름과 금액은 제외해요. 공유 전 내용을 확인하세요.'
+ note.textContent=png?privacy:'PNG를 만들지 못했어요. SVG로 저장할 수 있어요.'
+ if(!png)return
+ const file=new File([blob],filename,{type:blob.type})
+ let canSend=false
+ try{canSend=!!(navigator.share&&navigator.canShare?.({files:[file]}))}catch{}
+ const canCopy=window.ClipboardItem&&navigator.clipboard?.write
+ if(!canSend&&!canCopy){
+  note.textContent='이미지를 저장한 뒤 메신저에 첨부하세요. '+privacy
+  return
+ }
+ const send=document.createElement('button')
+ send.type='button';send.className='green'
+ send.textContent=canSend?'이미지 공유':'이미지 복사'
+ actions.append(send)
+ send.onclick=async()=>{
+  try{
+   if(canSend){
+    await navigator.share({files:[file],title:'한입만 · 간식 취향 안정성'})
+    note.textContent='공유 창을 닫았어요.'
+   }else{
+    await navigator.clipboard.write([new ClipboardItem({'image/png':blob})])
+    note.textContent='이미지를 복사했어요. 대화방에 붙여넣으세요.'
+   }
+  }catch(e){
+   note.textContent=e.name==='AbortError'?privacy:'PNG 저장을 눌러 메신저에 직접 첨부하세요.'
+  }
+ }
+}
+dialog.addEventListener('close',()=>{if(!dialog.open)releaseCard?.()})
+
+function laboratory(friend=false){
+ const x=lab(d,s)
+ if(!x)return modal('바구니 흔들기','<p>필수 질문마다 같은 AI 6곳의 연속 두 주 기록이 필요해요.</p>'+btn('week','질문별 기록 보기','pale full'))
+ const {rows,models,overlap:o,quote:q,r}=x
+ const off=new Set()
+ let index=0,old=false
+ const story=o?'<h3>'+esc(o.a.label)+'와 '+esc(o.b.label)+', 근거는 한 곳</h3><p>'+esc(o.name)+' 님의 '+esc(o.t.label)+' 답변에서 두 상품을 언급한 곳은 '+esc(model(o.provider))+'뿐이에요.</p>'+proof(d,o.t):''
+ const table='<table class="stable-table"><caption>두 주에서 전원 배정된 경우</caption><thead><tr><th>바구니 선택</th><th>1곳 제외</th><th>2곳 제외</th></tr></thead><tbody>'+rows.map(({label,scores},i)=>'<tr><th><button type="button" data-row="'+i+'">'+esc(label)+'</button></th><td>'+scores[0]+'/12</td><td>'+scores[1]+'/30</td></tr>').join('')+'</tbody></table>'
+ const days=[d.previous.week,d.week]
+ const pick=(values,key)=>values.map((v,i)=>'<button type="button" data-'+key+'="'+i+'">'+esc(v)+'</button>').join('')
+ const price=q?btn('labprice',q.p.label+' 가격 입력 · '+money(q.limit)+' 이하','green full'):btn('fortnight','최근 조합 확인','green full')
+ modal('바구니 흔들기','<div class="lab"><div class="lab-days">'+pick(days,'day')+'</div>'+
+ '<div class="lab-tabs">'+pick(rows.map(row=>row.label),'row')+'</div>'+
+ '<div class="lab-result" aria-live="polite"></div><button class="try-ai" type="button"></button>'+
+ '<div class="lab-fact"></div><details><summary>다른 AI 직접 빼기</summary><div class="lab-models">'+pick(models.map(model),'model')+'</div></details>'+
+ price+'<div class="lab-credit">'+credit+' · '+days[0]+' / '+days[1]+'</div>'+
+ '<details><summary>42가지 경우 비교 · 질문 근거</summary>'+table+
+ '<p>두 주 각각 AI 1곳 또는 2곳을 제외했을 때 모두에게 배정된 횟수예요. 만족 확률은 아니에요.</p>'+
+ (q?'<p>가격 상한은 '+esc(rows[0].label)+' 총액과 예산을 모두 넘지 않는 한 묶음 가격이에요. 수량을 바꾸면 달라져요.</p>':'')+
+ story+s.people.map(([,j])=>proof(d,d.topics[j])).join('')+'</details></div>')
+ const root=$('.lab')
+ const puzzle=basketPuzzle(d,s,x)
+ if(puzzle){
+  const scene=document.createElement('section')
+  scene.className='basket-game'
+  root.before(scene)
+  root.hidden=true
+  const {start,after,extra,fixed,target,delta}=puzzle
+  const who=esc(s.people[target][0]),provider=esc(model(o.provider))
+  const first=esc(o.a.label),second=esc(o.b.label),swap=esc(product(d,s,fixed.assigned[target]).label)
+  const source='<div class="game-source">'+credit+' · '+esc(d.week)+' · <a target="_blank" rel="noopener" href="https://www.genrank.com/ko-kr/q/'+esc(o.t.slug)+'">'+esc(o.t.label)+' 원문 ↗</a></div>'
+  const action=(key,text,cl='')=>'<button type="button" class="'+cl+'" data-game="'+key+'">'+text+'</button>'
+  const team=(a,guess)=>'<div class="game-team">'+s.people.map(([name,j,n],i)=>{
+   const id=a.assigned[i],item=picnic(n,id)+'<b>'+esc(name)+'</b><small>'+(id?esc(product(d,s,id).label):'빈 접시')+'</small>'
+   return guess?action('guess'+i,item):'<div class="'+(id?'':'game-empty')+'">'+item+'</div>'
+  }).join('')+'</div>'
+  let prediction=null
+  function draw(step,choice){
+   const done=step===2,guess=friend&&step===0
+   const result=done?(choice==='swap'?fixed:extra):step?after:start
+   const title=step===0?(guess?'누구의 간식이 사라질까요?':'간식은 그대로인데 누가 빈손이 될까요?'):step===1?who+' 님의 간식을 되찾으려면?':choice==='swap'?'맞았어요! 모두 간식을 받았어요':money(delta)+' 더 써도 '+who+' 님은 빈손이에요'
+   const hint=step===0?(guess?provider+' 답을 뺄 거예요. 한 명을 골라 보세요.':esc(rows[0].label)+' 예시 · 실제 바구니는 그대로예요.'):step===1?((prediction===null?'':prediction===target?'정답! ':'아쉬워요. ')+provider+' 답을 빼니 '+start.count+'명 중 '+after.count+'명만 남았어요.'):'같은 조건에서 '+second+' 추가 '+extra.count+'명 · '+swap+' 조합 '+fixed.count+'명'
+   const graph='<div class="game-map"><div>'+first+'</div><div>'+second+'</div><svg viewBox="0 0 240 16" aria-hidden="true"><path d="M60 0V8H180V0M120 8V16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><strong>'+provider+' 제외 → '+who+' 님과 연결 끊김</strong></div>'
+   const controls=step===0?(guess?'':action('shake','바구니 흔들기','go')):step===1?action('add',second+' 한 묶음 더 담기 · +'+money(delta))+action('swap',swap+' 조합으로 바꾸기'):graph+'<p>'+esc(o.t.label)+' 질문에 두 상품을 언급한 건 '+provider+'뿐이에요.</p>'+action('lab2',swap+' 조합 확인'+(q?' · 가격 미정':''),'go')+action('send','친구에게 문제 보내기')
+   scene.innerHTML='<div aria-live="polite"><h3>'+title+'</h3><p>'+hint+'</p></div>'+team(result,guess)+controls+'<div class="game-nav">'+(step?action('reset','다시 하기'):'')+action('lab','직접 실험하기 →')+'</div>'+source
+   dialog.scrollTop=0
+   if(step===1&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    scene.querySelector('.game-team').animate([{transform:'translateX(0)'},{transform:'translateX(-5px) rotate(-2deg)'},{transform:'translateX(5px) rotate(2deg)'},{transform:'translateX(0)'}],{duration:400})
+    const plate=scene.querySelector('.game-empty')
+    const ghost=document.createElement('div')
+    ghost.className='vanish'
+    ghost.innerHTML=picnic(s.people[target][2],start.assigned[target])
+    plate.prepend(ghost)
+    ghost.animate([{opacity:1},{opacity:1,offset:.45},{opacity:0,transform:'translateY(-12px)'}],{duration:650}).onfinish=()=>ghost.remove()
+   }
+  }
+  scene.onclick=e=>{
+   const key=e.target.closest('[data-game]')?.dataset.game
+   if(!key)return
+   if(key==='reset'){prediction=null;draw(0);return}
+   if(key==='shake'||key.startsWith('guess')){
+    if(key!=='shake')prediction=Number(key.slice(5))
+    draw(1);return
+   }
+   if(key==='add'||key==='swap'){draw(2,key);return}
+   if(key==='send'){
+    modal('친구에게 문제 보내기','<p>친구가 빈손이 될 팀원과 해결 방법을 맞혀요. 이름은 번호로 바꾸고 취향과 가격, 수량을 링크에 담아요.</p><textarea readonly aria-label="문제 링크"></textarea>'+btn('copy','문제 링크 복사','green full')+btn('lab','처음부터 다시 하기','pale full'))
+    const safe={version:3,quizWeek:d.week,title:'친구의 바구니',budget:s.budget,custom:s.custom,pending:s.pending||{},cart:s.cart,people:s.people.map(([,j,n,w],i)=>['친구 '+(i+1),j,n,...(w?[w]:[])])}
+    $('textarea').value=location.origin+appRoot+'#quiz:'+encodeURIComponent(JSON.stringify(safe))
+    return
+   }
+   if(key==='lab2'){index=2;off.add(o.provider)}
+   scene.remove();root.hidden=false;paint();dialog.scrollTop=0
+  }
+  draw(0)
+ }else if(friend)toast('지금은 같은 문제가 만들어지지 않아 직접 실험을 열었어요.')
+
+ function paint(){
+  const {cart,label}=rows[index],a=x.run(cart,[...off],old)
+  root.querySelectorAll('button[data-row],button[data-day],button[data-model]').forEach(b=>{
+   const v=b.dataset
+   b.setAttribute('aria-pressed',String('row'in v?index===+v.row:'day'in v?old===(v.day==='0'):off.has(models[v.model])))
+  })
+  const full=x.run(cart,[],old)
+  const trigger=root.querySelector('.try-ai')
+  const metric=root.querySelector('.lab-credit')
+  metric.innerHTML=credit+' · '+days[old?0:1]+' 측정'
+  const chosen=models.slice().sort((l,h)=>x.run(cart,[l],old).count-x.run(cart,[h],old).count||(!old&&o&&index<2?Number(h===o.provider)-Number(l===o.provider):0))[0]
+  trigger.textContent=off.size?(off.size===1?model([...off][0]):'AI '+off.size+'곳')+' 다시 넣기':'흔들기 · '+model(chosen)+' 없이 보기'
+  trigger.onclick=()=>{if(off.size)off.clear();else off.add(chosen);paint()
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    root.querySelector('.lab-result>div').animate([{transform:'translateX(0)'},{transform:'translateX(-5px) rotate(-2deg)'},{transform:'translateX(5px) rotate(2deg)'},{transform:'translateX(0)'}],{duration:350})
+   }}
+  const lost=s.people.filter((p,i)=>!a.assigned[i]&&full.assigned[i]).map(p=>esc(p[0]))
+  const topicList=old?r.past:d.topics
+  const focus=s.people.find(([,j])=>!old&&o?.t===d.topics[j])||s.people[0]
+  const topic=topicList[focus[1]]
+  const same=o&&!old&&index<2&&off.has(o.provider)
+  const candidate=index===rows.length-1&&r.plan&&cart===r.plan.cart
+  const restored=candidate?a.count-x.run(rows[0].cart,[...off],old).count:0
+  const impact=restored>0?'첫 조합보다 '+restored+'명 더 챙겨요.':lost.length?lost.join(' · ')+' 님의 간식이 빠졌어요.':a.count===full.count?'반영 인원은 그대로예요.':'배정이 달라졌어요.'
+  const why=same?esc(o.a.label)+'와 '+esc(o.b.label)+' 모두 '+esc(model(o.provider))+'만 언급했어요.':''
+  const compare=o&&!old&&index===0&&off.size?x.run(rows[1].cart,[...off],old):null
+  const alternative=o&&index===1&&off.size&&rows.length>2?x.run(rows[2].cart,[...off],old):null
+  const more=compare?'<button type="button" data-row="1">'+esc(o.b.label)+' +'+money(compare.total-full.total)+' → '+compare.count+'명</button>':alternative?'<button type="button" data-row="2">'+esc(rows[2].label)+' 보기 → '+alternative.count+'명</button>':''
+  const evidence=s.people.filter(([,j],i)=>full.assigned[i]&&!a.assigned[i]).map(([,j])=>topicList[j])
+  if(!evidence.length)evidence.push(topic)
+  if(same)evidence.push(o.t)
+  root.querySelector('.lab-fact').innerHTML='<div aria-live="polite">'+(off.size?esc([...off].map(model).join(', '))+' 제외 · '+impact+' '+why:'AI 한 곳의 답을 빼면 누구의 간식이 남을까요?')+(candidate&&r.status==='price'?' 가격 확인 전 예시예요.':'')+'</div>'+more+
+   '<div class="lab-links">'+[...new Set(evidence)].map(t=>'<a target="_blank" rel="noopener" href="https://www.genrank.com/ko-kr/q/'+esc(t.slug)+'">'+esc(t.label)+' 원문 ↗</a>').join(' · ')+'</div>'
+  root.querySelector('.lab-result').innerHTML='<b>필수 반영 '+full.count+'명 → '+a.count+'명 / '+s.people.length+'명</b><div>'+s.people.map(([name,j,n],i)=>'<span class="'+(a.assigned[i]?'':'lost')+'">'+picnic(n,a.assigned[i])+'<a target="_blank" rel="noopener" aria-label="'+esc(name+' · '+topicList[j].label+' 질문 원문')+'" href="https://www.genrank.com/ko-kr/q/'+esc(topicList[j].slug)+'">'+esc(name)+'</a><small>'+(a.assigned[i]?esc(product(d,s,a.assigned[i]).label):full.assigned[i]?'빠짐':'미반영')+'</small></span>').join('')+'</div><small>'+a.goods.map(p=>esc(p.label)+(cart[p.id]>1?' × '+cart[p.id]:'')).join(' · ')+'</small>'
+ }
+ root.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  const v=b.dataset
+  if(v.do==='labprice'){pairDraft=s;return pairPrice(q.p.id)}
+  if('row'in v)index=+v.row
+  if('day'in v)old=v.day==='0'
+  if('model'in v){
+   const m=models[v.model]
+   if(off.has(m))off.delete(m)
+   else off.add(m)
+  }
+  paint()
+ }
+ paint()
+}
