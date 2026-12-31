@@ -1,4 +1,8 @@
 import test from 'node:test'
+import {cardFacts,cardSVG} from './public/card.js'
+import {stability,savedComparison} from './public/engine.js'
+import {fortnight} from './public/engine.js'
+import {weekPanel} from './public/view.js'
 import {staticSite,site} from './pages.mjs'
 import {pageHref} from './public/view.js'
 import assert from 'node:assert/strict'
@@ -13,7 +17,8 @@ test('GitHub Pages의 모든 HTML은 첫 응답에 본문, 출처, 고유 주소
  const files=staticSite()
  const pages=[...files.keys()].filter(k=>k.endsWith('/index.html')||k==='index.html')
  assert.equal(pages.length,31)
- assert.equal(files.size,40)
+ assert.equal(files.size,41)
+ assert.ok(files.has('card.js'))
  assert.ok(files.has('.nojekyll'))
  assert.ok(files.get('share.png').length>1000)
  assert.equal(pageHref('',site.pathname),'/hanip/')
@@ -442,4 +447,246 @@ test('예전 바구니의 미입력 상품은 묶음 수를 보관하고 가격�
  assert.ok(valid(s,d))
  assert.deepEqual(s.cart,saved.cart)
  assert.equal(analyze(d,s).total,11100)
+})
+
+test('한 묶음 교체로도 지난주에 빠지는 사람과 두 주 후보를 구분한다',()=>{
+ const s=initial(),snapshot=structuredClone(s),r=fortnight(d,s,true)
+ assert.equal(r.status,'price')
+ assert.deepEqual([r.before.count,r.now.count,r.single.before.count,r.single.now.count],[2,3,3,4])
+ assert.equal(r.single.before.assigned[0],null)
+ assert.equal(r.single.now.total,22847)
+ assert.equal(r.plan.total,16169)
+ assert.deepEqual(r.unpriced.map(p=>p.id).sort(),['bin','cookie'])
+ const html=weekPanel(d,s,r)
+ assert.match(html,/가격 미확정/)
+ assert.match(html,/민지 님의 필수가 빠져요/)
+ assert.match(html,/두 주 모두 언급된 <b>빈츠/)
+ assert.doesNotMatch(html,/data-do="keepPair"/)
+ assert.deepEqual(s,snapshot)
+})
+
+test('예시와 실제 입력에 따라 합계와 예산 판정이 달라진다',()=>{
+ const s=initial()
+ s.custom.bin=[4200,24];s.binExample=true
+ const r=fortnight(d,s,true)
+ assert.equal(r.status,'ready')
+ assert.deepEqual(r.plan.cart,{bin:1,pod:1,noodle:1,drink:1})
+ assert.deepEqual([r.plan.before.count,r.plan.now.count,r.plan.now.wishes],[4,4,3])
+ assert.match(weekPanel(d,s,r),/예시 가격으로 조합 적용/)
+ s.cart=r.plan.cart
+ assert.ok(valid(s,d)&&fortnight(d,s).both)
+ assert.equal(settlement(d,s).total,20369)
+ assert.match(settlement(d,s).text,/빈츠는 예시 가격/)
+ assert.match(settlement(d,s).text,/두 주 모두 4명의 필수 취향 반영 · 2026-12-20 \/ 2026-12-27/)
+ setPrice(s,'bin',5000,24)
+ assert.equal(s.binExample,undefined)
+ assert.doesNotMatch(settlement(d,s).text,/예시 가격/)
+ s.budget=21168
+ const over=fortnight(d,s)
+ assert.equal(over.status,'over')
+ assert.match(weekPanel(d,s,over),/예산보다 1원/)
+ assert.doesNotMatch(weekPanel(d,s,over),/data-do="keepPair"/)
+ s.budget++
+ assert.equal(fortnight(d,s).status,'ready')
+})
+
+test('같은 주에는 한 봉을 중복 배정하지 않고 두 주의 수량을 더하지 않는다',()=>{
+ const s=scenario([0,0],{},5000,{bin:[2300,1]})
+ const r=fortnight(d,s)
+ assert.equal(r.plan.total,4600)
+ assert.deepEqual(r.plan.cart,{bin:2})
+ s.custom.bin[1]=2
+ assert.deepEqual(fortnight(d,s).plan.cart,{bin:1})
+ s.custom.cookie=[1200,2]
+ assert.deepEqual(fortnight(d,s).plan.cart,{cookie:1})
+})
+
+test('연속 주차, 양쪽의 같은 질문과 응답이 있을 때만 두 주를 비교한다',()=>{
+ const s=initial()
+ for(const previous of [null,{...d.previous,week:d.week},{...d.previous,week:'2026-12-13'}]){
+  assert.equal(fortnight({...d,previous},s).status,'gap')
+ }
+ assert.deepEqual(fortnight(d,scenario([2,5,6,11],{})).skipped,['팀원0','팀원1','팀원2','팀원3'])
+ for(const change of [{q:'바뀐 질문'},{models:[]},{pending:true},{archive:d.week}]){
+  const v=structuredClone(d)
+  Object.assign(v.topics[0],change)
+  assert.deepEqual(fortnight(v,s),{status:'missing',skipped:['민지']})
+  assert.equal(weekly(v,s).size,3)
+ }
+ const v=structuredClone(d)
+ v.topics[0].hits={}
+ assert.equal(fortnight(v,s).status,'none')
+})
+
+test('두 주에 다른 상품으로 배정되는 경우도 후보를 놓치지 않는다',()=>{
+ const v=structuredClone(d)
+ v.topics[0].hits={pie:[0]}
+ v.previous.topics.find(t=>t.slug===v.topics[0].slug).hits={bin:[0]}
+ const r=fortnight(v,scenario([0],{},12000,{bin:[3000,1]}))
+ assert.deepEqual(r.plan.cart,{bin:1,pie:1})
+ assert.equal(r.plan.before.assigned[0],'bin')
+ assert.equal(r.plan.now.assigned[0],'pie')
+})
+
+test('두 주 최소금액을 작은 바구니 전수 비교로 검산한다',()=>{
+ const v=structuredClone(d)
+ const ids=['bin','cookie','pie']
+ for(const j of [0,1]){
+  v.topics[j].hits=j?{pie:[0],cookie:[1]}:{bin:[0],cookie:[1]}
+  v.previous.topics.find(t=>t.slug===v.topics[j].slug).hits=j?{bin:[0],cookie:[1]}:{pie:[0],bin:[1]}
+ }
+ for(const qty of [1,2,3])for(const team of [[0],[0,1],[0,0,1],[0,1,1,1]]){
+  const s=scenario(team,{},15000,{bin:[3800,qty],cookie:[2000,1],pie:[4200,2]})
+  let min=Infinity
+  const bound=team.length+1
+  for(let k=1;k<bound**3;k++){
+   const cart=Object.fromEntries(ids.map((id,i)=>[id,Math.floor(k/bound**i)%bound]).filter(x=>x[1]))
+   const a=weekly(v,{...s,cart})
+   if(a.before===team.length&&a.now===team.length)min=Math.min(min,analyze(v,s,cart).total)
+  }
+  assert.equal(fortnight(v,s).plan.total,min)
+ }
+})
+
+test('첫 HTML과 두 주의 팀원별 근거에서 GenRank 질문으로 직접 이동한다',()=>{
+ const s=initial(),r=fortnight(d,s,true)
+ const html=weekPanel(d,s,r)
+ const home=build().get('/')
+ assert.match(home,/최근 조합 찾기/)
+ for(const [,j] of s.people){
+  const href='href="https://www.genrank.com/ko-kr/q/'+d.topics[j].slug+'"'
+  assert.ok(home.includes(href)&&html.includes(href))
+ }
+ assert.match(html,/2026-12-20 → 2026-12-27/)
+ assert.match(html,/API 근거 보기/)
+})
+
+test('같은 인원수라도 다른 사람이면 두 주 연속으로 세지 않는다',()=>{
+ const left={assigned:['pie','mix',null,null]}
+ const right={assigned:[null,null,'pod','pie']}
+ assert.deepEqual(stability(left,right),{weeks:[1,1,1,1],both:0,once:4,neither:0})
+ const other={assigned:['bin',null,'mix',null]}
+ assert.deepEqual(stability(left,other),{weeks:[2,1,1,0],both:1,once:2,neither:1})
+})
+
+test('닉네임이 같아도 각 배정과 두 주 연속 반영 결과를 분리한다',()=>{
+ const s=initial()
+ s.people.forEach(p=>p[0]='친구')
+ const r=fortnight(d,s,true)
+ assert.deepEqual(r.stability,{both:2,once:1,neither:1,weeks:[1,2,2,0]})
+ assert.equal(r.single.stability.both,3)
+ assert.equal(r.plan.stability.both,4)
+ const html=weekPanel(d,s,r)
+ assert.match(html,/누가 두 주 모두 받나요/)
+ assert.match(html,/한 주만 충족/)
+ assert.match(html,/두 주 모두 미반영/)
+ assert.match(html,/결과 카드 공유/)
+})
+
+test('카드에는 실제 집계와 질문별 근거만 포함하고 이름과 직접 입력값은 제외한다',()=>{
+ const s=initial()
+ s.title='고유한 바구니 <script>'
+ s.people[0][0]='숨길이름'
+ s.custom.bin=[93271,24]
+ const r=fortnight(d,s,true)
+ const facts=cardFacts(d,s,r)
+ const svg=cardSVG(facts)
+ assert.deepEqual(facts.rows.map(row=>row[1]),[2,3,4])
+ assert.match(svg,/예산 초과/)
+ assert.match(svg,/1080" height="1350/)
+ assert.match(svg,/0\/6곳 → 1\/6곳/)
+ assert.match(svg,/5\/6곳 → 6\/6곳/)
+ assert.match(svg,/출처: GenRank.com/)
+ assert.match(svg,/2026-12-20  →  2026-12-27/)
+ assert.doesNotMatch(svg,/고유한|<script|숨길이름|준호|수아|지우|93,?271|location|href=/)
+ assert.equal(cardFacts(d,s,{status:'gap'}),null)
+ assert.doesNotMatch(view({...d,previous:null},s),/data-do="card"/)
+})
+
+test('변경 전후와 미확정 후보를 구분하고 적용된 바구니의 수치만 요약한다',()=>{
+ const s=initial()
+ assert.match(cardSVG(cardFacts(d,s,fortnight(d,s,true))),/가격 미확정/)
+ s.custom.bin=[4200,24];s.binExample=true
+ const result=fortnight(d,s,true)
+ const after={...s,cart:result.plan.cart}
+ const r=fortnight(d,after,true)
+ const f=cardFacts(d,after,r,{basket:s,result})
+ assert.equal(f.both,4)
+ assert.deepEqual(f.rows,[['변경 전 바구니',2],['한 묶음 교체',3],['변경 후 · 예시 가격',4]])
+ assert.equal(cardFacts(d,after,r).comparison,false)
+ assert.doesNotMatch(cardSVG(f),/4,?200|20,?369/)
+})
+
+test('내 팀은 과거에 저장한 안정성 수치가 있을 때만 차이를 낸다',()=>{
+ const s=initial()
+ for(const record of [{week:d.week,both:1},{week:'2026-12-20'},{week:'2026-12-20',both:7}]){
+  assert.equal(savedComparison(d,s,record),'두 주 모두 2/4명')
+ }
+ for(const [both,expected] of [[1,'1명 증가'],[2,'인원 동일'],[3,'1명 감소']]){
+  assert.ok(savedComparison(d,s,{week:'2026-12-20',both}).endsWith(expected))
+ }
+ assert.match(savedComparison({...d,previous:null},s,{}),/부족/)
+})
+
+test('1~8인과 수량 제한에도 항상 인원별 합계가 맞는다',()=>{
+ for(let n=1;n<=8;n++){
+  for(const qty of [1,2,4,8]){
+   const s=scenario(Array(n).fill(12),{drink:1},50000,{drink:[700,qty]})
+   const r=fortnight(d,s,true),{both,once,neither}=r.stability
+   assert.equal(both,Math.min(n,qty))
+   assert.equal(both+once+neither,n)
+   assert.equal(r.plan.stability.both,n)
+   assert.equal(r.plan.cart.drink,Math.ceil(n/qty))
+   assert.match(cardSVG(cardFacts(d,s,r)),/GenRank.com/)
+  }
+ }
+})
+
+test('배포용 31개 문서에서 원문 직접 연결과 공유 카드 모듈을 확인한다',()=>{
+ const files=staticSite()
+ const pages=[...files].filter(([k])=>k.endsWith('index.html'))
+ assert.equal(pages.length,31)
+ for(const [k,html] of pages){
+  assert.match(String(html),/href="https:\/\/www\.genrank\.com\/ko-kr\/q\//,k)
+ }
+ assert.ok(String(files.get('app.js')).includes("from './card.js'"))
+ const home=String(files.get('index.html'))
+ assert.match(home,/두 주 모두 2명 충족/)
+ assert.match(home,/data-do="card"/)
+ assert.ok(files.has('card.js'))
+})
+
+import {lab} from './public/engine.js'
+test('실험실은 교체한 바구니와 추가 구매 및 두 주 후보를 같은 조건에서 비교한다',()=>{
+ const s=initial(),x=lab(d,s)
+ assert.deepEqual(x.rows.map(row=>row.scores),[[5,10],[5,10],[12,30]])
+ assert.equal(x.quote.limit,6678)
+ assert.equal(x.run(x.rows[0].cart,[]).total,22847)
+ assert.equal(x.run(x.rows[1].cart,[]).total,24291)
+ assert.equal(x.run(x.rows[0].cart,[x.overlap.provider]).count,3)
+ assert.equal(x.run(x.rows[0].cart,[]).count,4)
+ assert.equal(x.run(x.rows[2].cart,x.models).count,0)
+ assert.deepEqual(s,initial())
+ assert.equal(lab({...d,previous:null},s),null)
+ s.custom.bin=[4200,24]
+ assert.equal(lab(d,s).r.plan.total,20369)
+})
+
+test('추가 지출과 대체 후보를 같은 응답 제외 조건으로 검산한다',()=>{
+ const state=initial(),x=lab(d,state)
+ const [base,extra,alternative]=x.rows.map(row=>x.run(row.cart,[x.overlap.provider]))
+ assert.equal(extra.total-base.total,1444)
+ assert.deepEqual([base.count,extra.count,alternative.count],[3,3,4])
+ assert.equal(Boolean(extra.assigned[0]),false)
+ assert.ok(alternative.assigned.every(Boolean))
+ assert.deepEqual(state,initial())
+})
+
+import {basketPuzzle} from './public/engine.js'
+test('흔들기 문제는 한 명만 빠지고 추가 구매로 해결되지 않을 때만 낸다',()=>{
+ const s=initial(),x=lab(d,s),p=basketPuzzle(d,s,x)
+ assert.deepEqual([p.target,p.delta,p.start.count,p.after.count,p.extra.count,p.fixed.count],[0,1444,4,3,3,4])
+ assert.equal(basketPuzzle(d,s,{...x,rows:[x.rows[0],x.rows[2],x.rows[2]]}),null)
+ assert.equal(basketPuzzle(d,s,null),null)
+ assert.deepEqual(s,initial())
 })

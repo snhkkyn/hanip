@@ -3,13 +3,13 @@ import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {verified} from './evidence.mjs'
 import {initial,match} from './public/engine.js'
-import {header,foot,esc,view,original,categories,money} from './public/view.js'
+import {header,foot,esc,view,original,categories,money,credit} from './public/view.js'
 import {art,crumb} from './public/art.js'
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
 const port=Number(process.env.PORT||4177)
 const origin=process.env.PUBLIC_ORIGIN?new URL(process.env.PUBLIC_ORIGIN).origin:'http://127.0.0.1:'+port
 export {origin}
-export const assets=['engine.js','view.js','app.js','art.js','style.css']
+export const assets=['engine.js','view.js','app.js','art.js','card.js','style.css']
 let pages=new Map()
 const key=x=>'/p/'+x.id
 const link=(path,t)=>'<a href="'+path+'">'+esc(t)+'</a>'
@@ -41,7 +41,7 @@ export function build(raw=read('data.json'),state=localState()){
  if(raw===stamp&&warning===status)return pages
  const fresh=new Map()
  const json=JSON.stringify(d).replaceAll('<','\\u003c')
- const intro='출처: GenRank.com · 가격 출처: 한국소비자원 참가격 '+d.priceDate+' 조사 · 판매가격 단순 평균'
+ const intro=credit+' · 가격 출처: 한국소비자원 참가격 '+d.priceDate+' 조사 · 판매가격 단순 평균'
  const page=(path,name,desc,body,home=false)=>{
   fresh.set(path,`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(name)} | 한입만</title><meta name="description" content="${esc(desc)}"><meta property="og:title" content="${esc(name)} | 한입만"><meta property="og:description" content="${esc(desc)}"><link rel="canonical" href="${esc(origin+path)}"><meta property="og:url" content="${esc(origin+path)}"><meta property="og:image" content="${origin}/share.svg"><link rel="stylesheet" href="/style.css"><link rel="icon" href="/logo.svg"></head><body>${header(home)}${status?'<p class="notice" role="status">'+status+' '+d.week+' 주차 자료로 계속 이용할 수 있어요. <a href="/">다시 확인</a></p>':''}<main class="${home?'':'doc'}">${home?body:'<h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p><p>'+intro+'</p>'+body+'<p>'+link('/guide','모든 상품과 질문')+link('/','간식 바구니 만들기')+'</p>'}</main>${foot(d)}${home?'<dialog aria-labelledby="dlg-title"></dialog><div id="notice" hidden role="status"></div><script type="application/json" id="dataset">'+json+'</script><script type="module" src="/app.js"></script>':''}</body></html>`)
  }
@@ -64,7 +64,7 @@ export function build(raw=read('data.json'),state=localState()){
 export const logo=crumb().replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')
 const social='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630"><rect width="1200" height="630" fill="#365cdb"/>'+crumb().replace('<svg ','<svg x="70" y="150" width="310" height="310" color="#ffdf72" ')+'<text x="420" y="290" font-size="122" fill="#ffda69" font-family="sans-serif" font-weight="900">한입만</text><text x="420" y="400" font-size="58" fill="white" font-family="sans-serif">우리 팀 간식 바구니</text></svg>'
 export function handler(req,res){
- const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; frame-ancestors 'self'; base-uri 'none'; object-src 'none'"});res.end(data)}
+ const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; img-src 'self' blob:; frame-ancestors 'self'; base-uri 'none'; object-src 'none'"});res.end(data)}
  try{
   const path=new URL(req.url,origin).pathname
   if(assets.some(a=>path==='/'+a))return send(200,path.endsWith('.css')?'text/css':'text/javascript',read('public'+path))

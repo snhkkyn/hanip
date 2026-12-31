@@ -32,6 +32,7 @@ export function migrate(raw,d){
  return s
 }
 export function setPrice(s,id,price,qty){
+ if(id==='bin')delete s.binExample
  s.custom[id]=[price,qty]
  s.cart[id]??=s.pending?.[id]??1
  if(s.pending)delete s.pending[id]
@@ -50,6 +51,7 @@ export function valid(s,d){
  [s.custom,s.cart,s.pending??{}].every(x=>x&&Object.getPrototypeOf(x)===Object.prototype)&&
  Object.entries(s.pending??{}).every(([k,n])=>has(k)&&int(n,1,20)&&!s.cart[k]&&!s.custom[k]&&!d.items.find(x=>x.id===k).price)&&
  Object.entries(s.custom).every(([k,v])=>has(k)&&Array.isArray(v)&&int(v[0],1,999999)&&int(v[1],1,2000))&&
+ (s.binExample===undefined||(s.binExample===true&&s.custom.bin?.[0]===4200&&s.custom.bin[1]===24))&&
  Object.entries(s.cart).every(([k,v])=>has(k)&&int(v,1,20)&&(s.custom[k]||d.items.find(x=>x.id===k).price>0))
 }
 export function products(d,s){
@@ -252,7 +254,7 @@ export function missingPrices(d,s){
 export function weekly(d,s){
  const previous=d.previous
  if(!previous||previous.week>=d.week)return null
- const oldTopics=d.topics.map(t=>t.archive?null:previous.topics.find(q=>q.slug===t.slug))
+ const oldTopics=comparableTopics(d,previous)
  const eligible={...s,people:s.people.filter(([,j])=>oldTopics[j])}
  const skipped=s.people.filter(([,j])=>!oldTopics[j]).map(([name])=>name)
  const topics=oldTopics.map((t,j)=>t||d.topics[j])
@@ -267,4 +269,155 @@ export function weekly(d,s){
   return rows.length||before.assigned[k]!==now.assigned[k]?[{name,j,rows}]:[]
  })
  return {size:eligible.people.length,skipped,before:before.count,now:now.count,week:previous.week,changes}
+}
+
+function comparableTopics(d,previous){
+ return d.topics.map(t=>t.archive||t.pending||!t.models?.length?null:
+  previous.topics.find(o=>!o.archive&&!o.pending&&o.slug===t.slug&&o.models?.length&&o.q===t.q))
+}
+
+// Each week is a separate allocation of the SAME packs. Never add demand across weeks.
+function completePacks(data,s,goods){
+ let plans=new Map([['',goods.map(()=>0)]])
+ for(const [,j] of s.people){
+  const next=new Map()
+  for(const counts of plans.values())for(let i=0;i<goods.length;i++){
+   if(!match(data.topics[j],goods[i].id))continue
+   const v=counts.slice()
+   v[i]++
+   next.set(v.join(),v)
+  }
+  plans=next
+ }
+ const packs=new Map()
+ for(const counts of plans.values()){
+  const v=counts.map((n,i)=>Math.ceil(n/goods[i].qty))
+  packs.set(v.join(),v)
+ }
+ return [...packs.values()]
+}
+
+export function fortnight(d,s,compareSwap=false){
+ const old=d.previous
+ if(!old||Date.parse(d.week)-Date.parse(old.week)!==7*86400000)return {status:'gap'}
+ const past=comparableTopics(d,old)
+ const skipped=s.people.filter(([,j])=>!past[j]).map(p=>p[0])
+ if(skipped.length)return {status:'missing',skipped}
+ // Only primary preferences are compared. Never reuse a current answer for an absent week.
+ const team={...s,people:s.people.map(p=>p.slice(0,3))}
+ const prior={...d,week:old.week,topics:past}
+ const before=analyze(prior,team),now=analyze(d,team)
+ const goods=products(d,s).filter(p=>team.people.some(([,j])=>match(past[j],p.id)||match(d.topics[j],p.id)))
+ const first=completePacks(prior,team,goods),second=completePacks(d,team,goods)
+ const seen=new Set(),unpriced=new Set(),alternatives=new Set()
+ let best,quote
+ for(const a of first)for(const b of second){
+  const v=a.map((n,i)=>Math.max(n,b[i]))
+  const key=v.join()
+  if(seen.has(key))continue
+  seen.add(key)
+  const cart={},unknown=[]
+  let total=0,kept=0
+  v.forEach((n,i)=>{
+   if(!n)return
+   const p=goods[i]
+   cart[p.id]=n
+   kept+=Math.min(n,s.cart[p.id]||0)
+   total+=n*p.price
+   if(!p.price){unknown.push(p);unpriced.add(p)}
+  })
+  // Every complete basket contains at least one of these pairwise maxima.
+  const candidate={cart,total,kept,unknown}
+  if(unknown.length){
+   if(!quote||unknown.length<quote.unknown.length)alternatives.clear()
+   if(!quote||unknown.length<=quote.unknown.length)unknown.forEach(p=>alternatives.add(p))
+   if(!quote||unknown.length<quote.unknown.length||
+    (unknown.length===quote.unknown.length&&total<quote.total))quote=candidate
+  }else if(!best||total<best.total||(total===best.total&&kept>best.kept))best=candidate
+ }
+ const status=best?(best.total<=s.budget?'ready':'over'):quote?'price':'none'
+ const target=best||quote
+ const compare=cart=>{
+  const before=analyze(prior,team,cart),now=analyze(d,s,cart)
+  return {before,now,stability:stability(before,now)}
+ }
+ const plan=target?{...target,...compare(target.cart)}:null
+ // Show the contrast with a single swap on the current order, keeping both weeks' inputs fixed.
+ const swap=!compareSwap||now.count===team.people.length?null:solutions(d,s).find(a=>
+  a.count===team.people.length&&a.changes===2&&a.add.length===1&&a.remove.length===1&&a.total<=s.budget)
+ const single=swap?{...compare(swap.cart),remove:swap.remove[0][0],add:swap.add[0][0]}:null
+ return {status,before,now,stability:stability(before,now),past,plan,single,unpriced:[...(best?unpriced:alternatives)],both:before.count===s.people.length&&now.count===s.people.length}
+}
+
+// Count actual assignments by member index, even if nicknames repeat or products change.
+export function stability(before,now){
+ const weeks=before.assigned.map((id,i)=>Number(Boolean(id))+Number(Boolean(now.assigned[i])))
+ const count=n=>weeks.filter(x=>x===n).length
+ return {weeks,both:count(2),once:count(1),neither:count(0)}
+}
+
+// Store only the two-week aggregate next to a local bookmark. Compare the same order only.
+export function savedComparison(d,basket,record){
+ const r=fortnight(d,basket)
+ if(!r.stability)return '두 주의 필수 질문 기록이 부족해요.'
+ const n=basket.people.length,k=r.stability.both
+ const current='두 주 모두 '+k+'/'+n+'명'
+ if(!Number.isInteger(record.both)||record.both<0||record.both>n||record.week>=d.week)return current
+ const delta=k-record.both
+ return '저장 당시 '+record.both+'/'+n+'명 → '+current+' · '+(delta?Math.abs(delta)+'명 '+(delta>0?'증가':'감소'):'인원 동일')
+}
+
+// Replay stored answers by provider identity, not by array position.
+export function lab(d,s){
+ const r=fortnight(d,s,true)
+ if(!r.past)return null
+ const team={...s,people:s.people.map(p=>p.slice(0,3))}
+ const models=d.topics[team.people[0][1]].models
+ if(models.length!==6||new Set(models).size!==6||team.people.some(([,j])=>
+  [r.past[j],d.topics[j]].some(t=>t.models.length!==6||models.some(m=>!t.models.includes(m)))))return null
+ const run=(cart,excluded,old=false)=>{
+  const topics=(old?r.past:d.topics).map(t=>t&&({...t,hits:Object.fromEntries(Object.entries(t.hits).map(([id,list])=>
+   [id,list.filter(i=>!excluded.includes(t.models[i]))]))}))
+  return analyze({...d,topics},team,cart)
+ }
+ const scenarios=[models.map(m=>[m]),models.flatMap((m,i)=>models.slice(i+1).map(b=>[m,b]))]
+ const stats=cart=>scenarios.map(cases=>[true,false].reduce((n,old)=>n+cases.filter(x=>run(cart,x,old).count===team.people.length).length,0))
+ const base=r.single?.now.cart||s.cart
+ const rows=[{label:r.single?'한 묶음 교체':'현재 바구니',cart:base}]
+ const goods=products(d,s)
+ let overlap
+ for(const [name,j] of team.people){
+  const t=d.topics[j]
+  const only=p=>match(t,p.id)===1
+  const a=goods.find(p=>base[p.id]&&only(p))
+  const b=a&&goods.find(p=>!base[p.id]&&p.price&&only(p)&&t.hits[p.id][0]===t.hits[a.id][0])
+  if(!b)continue
+  overlap={name,t,a,b,provider:t.models[t.hits[a.id][0]]}
+  rows.push({label:b.label+' 추가',cart:{...base,[b.id]:1}})
+  break
+ }
+ let quote
+ if(r.plan){
+  const p=r.plan.unknown[0]
+  if(r.plan.unknown.length===1){
+   const limit=Math.floor((Math.min(run(base,[]).total,s.budget)-r.plan.total)/r.plan.cart[p.id])
+   if(limit>0)quote={p,limit}
+  }
+  rows.push({label:r.status==='price'?'두 주 후보':r.status==='over'?'예산 초과':'두 주 조합',cart:r.plan.cart})
+ }
+ return {r,models,rows:rows.map(row=>({...row,scores:stats(row.cart)})),overlap,quote,run}
+}
+
+// Only offer a one-answer puzzle when the saved responses prove both outcomes.
+export function basketPuzzle(d,s,x=lab(d,s)){
+ if(!x?.overlap||x.rows.length!==3||x.r.status==='over')return null
+ const {rows,run,overlap:o}=x
+ const start=run(rows[0].cart,[])
+ const [after,extra,fixed]=rows.map(row=>run(row.cart,[o.provider]))
+ const target=after.assigned.findIndex(id=>!id)
+ const delta=extra.total-start.total
+ if(start.count!==s.people.length||after.count!==start.count-1||target<0||
+    start.assigned[target]!==o.a.id||d.topics[s.people[target][1]]!==o.t||
+    extra.count!==after.count||extra.assigned[target]||fixed.count!==start.count||delta<=0)return null
+ return {start,after,extra,fixed,target,delta}
 }
