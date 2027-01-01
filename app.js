@@ -1,13 +1,14 @@
-import {plateTest,candidates,questionCover,fillSnacks,snackDemand} from './engine.js?v=341c6b5c1a19'
-import {onePage,trialBasket} from './view.js?v=341c6b5c1a19'
-import {snackWeek,welcome,previousGame,snackContrast} from './view.js?v=341c6b5c1a19'
-import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,coverage,basketPuzzle,savedComparison} from './engine.js?v=341c6b5c1a19'
-import {cardFacts,cardSVG,cardPNG,illustratedCard} from './card.js?v=341c6b5c1a19'
-import {icon,art,avatar,picnic,animals} from './art.js?v=341c6b5c1a19'
-import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref,credit,weekPanel} from './view.js?v=341c6b5c1a19'
+import {serviceNames} from './view.js?v=b5475e1e5088'
+import {survival,plateTest,candidates,questionCover,fillSnacks,snackDemand} from './engine.js?v=b5475e1e5088'
+import {onePage,trialBasket} from './view.js?v=b5475e1e5088'
+import {snackWeek,welcome,previousGame,snackContrast} from './view.js?v=b5475e1e5088'
+import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,coverage,basketPuzzle,savedComparison} from './engine.js?v=b5475e1e5088'
+import {cardFacts,cardSVG,cardPNG,illustratedCard} from './card.js?v=b5475e1e5088'
+import {icon,art,avatar,picnic,animals} from './art.js?v=b5475e1e5088'
+import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref,credit,weekPanel} from './view.js?v=b5475e1e5088'
 const $=q=>document.querySelector(q),main=$('main'),dialog=$('dialog')
 const d=JSON.parse($('#dataset').textContent)
-let direct=true,phase='choose'
+let direct=true,phase='choose',game=null
 let s=initial(),historyStack=[],timer,releaseCard
 function toast(t){
  const bar=$('#notice')
@@ -24,6 +25,7 @@ function showLastSnack(){
  target.insertAdjacentHTML('afterend',btn('revisit:'+last.id,'지난 선택 · '+esc(last.label)+' 주간 변화 →','last-bite'))
 }
 function render(start=direct){
+ game=null
  direct=start
  main.innerHTML=view(d,s,historyStack.length>0,start===true,phase)
  showLastSnack()
@@ -397,14 +399,23 @@ document.addEventListener('click',e=>{
   page.querySelector('.probe details').open=false
   page.querySelector('.probe-'+mode+' .meal-main').focus({preventScroll:true})
  }
- const actions={probe:()=>probe('now'),tryAlt:()=>probe('alt'),applyAlt:()=>{
+ const actions={play:()=>startRound(),leaveGame:()=>{game=null;render(true)},
+  dropAI:()=>{game.order.push(game.result.models[i]);paintRound()},
+  flipAI:()=>{game.flip=!game.flip;paintRound()},
+  shareRound:()=>shareRound(),roundOrder:()=>{game=null;phase='order';render(true)},
+  roundCompare:()=>{game=null;render(true);stepTo('first')},
+  probe:()=>probe('now'),tryAlt:()=>probe('alt'),applyAlt:()=>{
   const row=plateTest(d,s).focus
   if(!row?.alt)return
   phase='order'
   change(v=>{v.picksBySeat[row.i]=row.alt.id;delete v.tableDemo})
  },swapQuestion:()=>swap(true),restoreQuestion:()=>swap(false),uncover:()=>stepTo('first'),discover:()=>stepTo('found'),skipStory:()=>stepTo('order'),restartStory:()=>stepTo('choose'),
  table:()=>{dialog.close();phase='order';render(true);window.scrollTo(0,0)},
- seat:()=>member(i),
+ seat:()=>{
+  if(!game)return member(i)
+  if(game.pick===null&&game.result.alive.some(x=>x.i===i)){game.pick=i;paintRound()}
+  else if(game.pick!==null)roundEvidence(i)
+ },
  showWishes:()=>{const proof=main.querySelector('.live-proof');proof.open=true;proof.querySelector('.wish-list')?.scrollIntoView({block:'nearest'})},
  manual:()=>modal(s.people[i][0]+'의 간식','<div class="bite-grid">'+choices.options.map(p=>btn('pickSnack:'+p.id+':'+i,art(p.id)+esc(p.label)+(selected[i]===p.id?' ✓':''))).join('')+'</div><div class="order-tools">'+btn('person:'+i,'이름 · 캐릭터 · 취향')+(selected[i]?btn('pickSnack:none:'+i,'선택 해제'):'')+'</div>'),
  pickSnack:()=>{
@@ -801,3 +812,77 @@ main.addEventListener('change',e=>{
 main.addEventListener('keydown',e=>{
  if(e.key==='Enter'&&e.target.matches('input[data-field]'))e.target.blur()
 })
+
+function startRound(){
+ game={pick:null,order:[],flip:false}
+ if(!survival(d,s).alive.length){game=null;toast('현재 질문에서 언급된 상품을 먼저 골라 주세요.');return}
+ paintRound()
+}
+const aiName=m=>serviceNames[m]||m
+const rowNames=rows=>rows.map(x=>x.name).join(' · ')||'없음'
+function paintRound(){
+ const page=main.querySelector('.direct')
+ const r=game.result=survival(d,s,game.order,game.flip)
+ const predicting=game.pick===null
+ const done=!predicting&&r.left.length<=1
+ const stage=predicting?'predict':done?'finish':'remove'
+ page.dataset.game=stage
+ const title=page.querySelector('.round-title')
+ const panel=page.querySelector('.game-panel')
+ const first=r.first.length?'첫 빈 접시 · '+rowNames(r.first):'아직 빈 접시가 없어요'
+ const round=r.order.length
+ const just=r.seats.filter(x=>x.out===round&&round)
+ const source=r.first[0]||r.alive[0]||r.seats[0]
+ const label=r=>product(d,s,r.id).label
+ const evidence='<div class="round-ref">'+original(source.t,d.week)+'</div>'
+ title.textContent=predicting?'첫 빈 접시를 맞혀 보세요':done?'마지막까지 남은 간식':round?aiName(r.order.at(-1))+' 제외':'어느 AI부터 뺄까요?'
+ page.querySelectorAll('.roundtable .place').forEach((b,i)=>{
+  const x=r.seats.find(q=>q.i===i)
+  b.classList.toggle('gone',!x?.live.length)
+  b.classList.toggle('guess',i===game.pick)
+  b.title=s.people[i][0]+(predicting?' 예측':' 근거')
+  b.disabled=predicting&&!x?.live.length
+  const line=!x?'자료 없음':x.out===0?'처음부터 없음':x.out?x.out+'단계 · '+label(x):label(x)
+  b.querySelector('.seat-product').textContent=line
+  b.setAttribute('aria-label',s.people[i][0]+' '+line+(predicting?' 예측':' 근거'))
+ })
+ let body=''
+ if(predicting){
+  body='<p>먼저 빌 것 같은 접시를 누르세요</p><small>AI 답변에 상품이 한 번이라도 나오면 남아요.</small>'
+ }else if(!done){
+  const note=round?(just.length?rowNames(just)+' 접시가 비었어요':'새로 빈 접시가 없어요'):'내 예측 · '+s.people[game.pick][0]
+  body='<p>'+esc(note)+'</p><small>남은 AI '+r.left.length+'곳 · 한 곳씩 눌러 제외하세요</small>'+
+   '<div class="ai-buttons">'+r.left.map(m=>btn('dropAI:'+r.models.indexOf(m),esc(aiName(m)))).join('')+'</div>'
+ }else{
+  const base=survival(d,s,game.order,false)
+  const hit=r.first.some(x=>x.i===game.pick)
+  const names=r.alive.length?rowNames(r.alive):'남은 접시 없음'
+  const prev=base.seats.filter(x=>x.then?.length&&!x.now.length)
+  const protectedRows=base.seats.filter(x=>x.then?.length&&x.now.length)
+  const compare=r.shift?btn('flipAI',game.flip?'원래 질문으로 되돌리기':esc(r.shift.b.label)+'로 다시 판정','meal-main'):''
+  body='<p>'+esc(aiName(r.left[0]))+'만 남기면 · '+esc(names)+'</p>'+
+   '<div class="verdict">'+esc(r.first.length?first:'추가로 빈 접시 없음')+' · '+(hit?'예측 적중':'내 예측 '+esc(s.people[game.pick][0]))+'</div>'+
+   (game.flip?'<small>질문 변경 전 첫 빈 접시 · '+esc(rowNames(base.first))+'<br>시작부터 미언급 · '+esc(rowNames(r.seats.filter(x=>x.out===0)))+'</small>':'')+
+   '<div class="round-stat">전부 비우려면 최소 '+r.minimum+'곳 제외<br>가장 많이 남기는 AI · '+(r.best.length?esc(aiName(r.best[0].m))+(r.best.length>1?' 외 '+(r.best.length-1)+'곳':'')+' ('+r.best[0].n+'명)':'없음')+'</div>'+
+   compare+
+   '<div class="round-tools">'+btn('shareRound','결과 공유')+btn('play','다시 예측')+btn('roundOrder','주문·정산')+'</div>'+
+   '<details><summary>순서와 근거 · 지난주 비교</summary><div>제외 순서 · '+esc(r.order.map(aiName).join(' → '))+'</div>'+
+   '<div>가장 많이 남기는 AI · '+esc(r.best.map(x=>aiName(x.m)).join(', ')||'없음')+'</div>'+
+   (r.shift?'<div>질문 변경 · '+original(r.shift.a,d.week)+' → '+original(r.shift.b,d.week)+'</div>':'')+
+   r.seats.map(x=>'<div>'+esc(x.name)+' · '+esc(label(x))+' · '+(x.out===0?'시작부터 없음':x.out?x.out+'번째 제외 때 사라짐':'끝까지 남음')+'<br>'+original(x.t,d.week)+' · '+esc(x.sources.map(aiName).join(', ')||'언급 없음')+'</div>').join('')+
+   '<div>원래 질문 · '+esc(d.previous?.week||'이전 주')+' / '+esc(d.week)+'<br>두 주 연속 언급 · '+esc(rowNames(protectedRows))+'<br>지난주에만 언급 · '+esc(rowNames(prev))+'<br>비교 자료 없음 · '+esc(rowNames(base.seats.filter(x=>!x.then)))+'</div>'+
+   btn('roundCompare','두 주 교체 실험으로')+'</details>'
+ }
+ panel.innerHTML='<div role="status">'+body+'</div>'+(done?'<div class="round-end-ref">'+credit+' · '+esc(d.week)+' · '+'<a href="https://www.genrank.com/ko-kr/q/'+esc((game.flip?r.shift.b:source.t).slug)+'" target="_blank" rel="noopener noreferrer">'+esc((game.flip?r.shift.b:source.t).label)+' ↗</a>'+'</div>':evidence)+btn('leaveGame','취향 설정으로','leave-game')
+}
+function roundEvidence(i){
+ const x=game.result.seats.find(x=>x.i===i)
+ if(!x)return toast('현재 질문 자료가 없어요.')
+ modal(esc(x.name)+'의 접시','<p>'+esc(product(d,s,x.id).label)+' · 남은 언급 '+x.live.length+'곳</p>'+original(x.t,d.week)+'<p>'+esc(x.sources.map(m=>aiName(m)+(game.order.includes(m)?' (제외)':'')).join(' · ')||'언급 없음')+'</p>'+credit)
+}
+function shareRound(){
+ const r=game.result
+ const snacks=rows=>rows.map(x=>product(d,s,x.id).label).join(', ')||'없음'
+ const text=['한입만 · AI 간식 생존 실험',d.week+' 측정',game.flip?'질문 변경 · '+r.shift.b.label:'원래 질문','제외 순서 · '+r.order.map(aiName).join(' → '),'첫 빈 접시 · '+snacks(r.first),aiName(r.left[0])+'만 남기면 · '+snacks(r.alive),'모든 접시가 비려면 최소 '+r.minimum+'곳 제외','출처: GenRank.com','https://snhkkyn.github.io/hanip/?start=survival'].join('\n')
+ modal('실험 결과 공유','<p>이름과 가격은 포함하지 않아요.</p><textarea aria-label="실험 결과" rows="9" readonly>'+esc(text)+'</textarea>'+btn('copy','결과 복사','green full'))
+}

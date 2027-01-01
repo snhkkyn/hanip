@@ -1,6 +1,6 @@
-import {plateTest,questionShift,candidates,questionCover,snackDemand,fillSnacks} from './engine.js?v=341c6b5c1a19'
-import {basketPuzzle,lab,coverage,analyze,split,products,solutions,missingPrices,fortnight,match} from './engine.js?v=341c6b5c1a19'
-import {icon,art,crumb,avatar,picnic} from './art.js?v=341c6b5c1a19'
+import {plateTest,questionShift,candidates,questionCover,snackDemand,fillSnacks} from './engine.js?v=b5475e1e5088'
+import {basketPuzzle,lab,coverage,analyze,split,products,solutions,missingPrices,fortnight,match} from './engine.js?v=b5475e1e5088'
+import {icon,art,crumb,avatar,picnic} from './art.js?v=b5475e1e5088'
 export const esc=x=>String(x).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))
 export const money=x=>x.toLocaleString('ko-KR')+'원'
 export function settlement(d,s){
@@ -211,7 +211,7 @@ export function weekPanel(d,s,r){
   '<p class="pair-policy">두 주의 필수 질문에 언급된 상품만 연결합니다. 판매 규격과 가격은 두 주에 동일하게 적용해요. 언급은 구매 권유이나 품질 보증이 아니에요.</p>'
 }
 
-const serviceNames={'anthropic/claude-haiku-5.5':'Claude','google/gemini-3.5-flash-lite':'Gemini','openai/gpt-6-luna':'ChatGPT','serpapi/google-ai-overview':'구글 AI 개요','serpapi/naver-ai-mode':'네이버 AI탭','serpapi/naver-ai-overview':'네이버 AI 브리핑'}
+export const serviceNames={'anthropic/claude-haiku-5.5':'Claude','google/gemini-3.5-flash-lite':'Gemini','openai/gpt-6-luna':'ChatGPT','serpapi/google-ai-overview':'구글 AI 개요','serpapi/naver-ai-mode':'네이버 AI탭','serpapi/naver-ai-overview':'네이버 AI 브리핑'}
 export function snackContrast(d,id,index=2){
  const questions=d.topics.filter(t=>t.group==='products-food-snacks'&&!t.pending&&(t.archive||d.week)===d.week)
  const a=questions.find(t=>t.slug==='food-snacks-best-office-snack')
@@ -355,14 +355,15 @@ export function onePage(d,s,undo=false,phase='order'){
  return `<section class="friday supper direct${shift?' has-comparison':''}" data-phase="${phase}"><div class="meal">
  <div class="story-title">
  <small>${s.tableDemo?'예시 · ':''}금요일 · 다음 주 간식을 주문하는 총무에게</small>
- <h1 tabindex="-1"><span class="opening">질문 하나 바꾸면<br>누구의 접시가 빌까요?</span><span class="reveal-title">같은 간식, 다른 질문</span><span class="testing">AI 한 곳이 빠져도<br>간식이 남을까요?</span></h1></div>
+ <h1 tabindex="-1"><span class="opening">AI를 하나씩 빼면<br>누가 먼저 빈손이 될까?</span><span class="round-title" aria-live="polite"></span><span class="reveal-title">같은 간식, 다른 질문</span><span class="testing">AI 한 곳이 빠져도<br>간식이 남을까요?</span></h1></div>
  <div class="direct-title"><div><h1 tabindex="-1">간식 주문표${s.tableDemo?'<small>예시</small>':''}</h1><span>내 팀에 저장하고 다음 주에 다시 비교하세요</span></div>${btn('new',icon('plus')+'팀원','mini').replace('<button','<button '+(s.people.length===8?'hidden':''))}</div>
  <div class="roundtable" data-size="${ids.length}"><span class="oak" aria-hidden="true"></span>${tableSeats(d,s,ids,r,shift,report)}</div>
  <div class="story-actions">
- <div class="start-choices">
+ <div class="game-panel"></div><div class="start-choices">
  <div class="first-source">${shift?link(shift.a)+' · '+esc(product(d,s,focus.id).label)+' '+focus.from+'/'+shift.n+'곳 · '+esc(d.week):link(r.base)+' · '+esc(d.week)}</div>
  <div class="seat-count"><p>캐릭터로 취향 설정</p>${ids.length<8?btn('new','＋ 팀원 '+ids.length+'/8','add-seat','팀원 추가'):'<span>8/8명</span>'}</div>
- ${btn(selected?'uncover':'seat:0',selected?(s.tableDemo?'우리 팀 간식 실험 시작':'내 팀으로 다시 실험'):'첫 취향 고르기','meal-main')}
+ ${btn(selected?'play':'seat:0',selected?'빈 접시 예측하기':'첫 취향 고르기','meal-main')}
+ ${selected?btn('uncover','질문 비교 실험','side-game'):''}
  </div>
  ${probePanel(d,s,report,link)}
  <div class="first-pass">
@@ -371,7 +372,7 @@ export function onePage(d,s,undo=false,phase='order'){
  <div>${link(r.base)} · ${r.before}/${ids.length}명${wishes.length?' · 희망 '+initialWishes+'/'+wishes.length:''}</div>
  ${btn(report.focus?'probe':'discover',report.focus?'AI 한 곳씩 빼기':'주문표 확인','meal-main')}`}
  </div>
- ${btn('skipStory','체험 건너뛰기 →','skip-story')}
+ ${btn('skipStory','주문·정산 바로가기','skip-story')}
  <small>${credit} · ${esc(d.week)}</small>
  </div>
  <div class="discovery">

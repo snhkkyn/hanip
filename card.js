@@ -1,5 +1,5 @@
-import {avatar,crumb,picnic} from './art.js?v=341c6b5c1a19'
-import {esc,signal,pairLabel} from './view.js?v=341c6b5c1a19'
+import {avatar,crumb,picnic} from './art.js?v=b5475e1e5088'
+import {esc,signal,pairLabel} from './view.js?v=b5475e1e5088'
 
 // Only aggregate counts and public product facts cross the boundary into the image.
 export function cardFacts(d,s,r,previousOrder){
