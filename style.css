@@ -1363,3 +1363,22 @@ dialog .choice small,dialog .note{font-size:13px}
 .direct .seat-count p{font-size:15px}
 .direct .seat-count .add-seat{font-size:14px;min-height:40px;background:white;color:var(--green);border:1px solid #bdd6c9;border-radius:20px;padding:0 12px}
 .direct .seat-count+button.meal-main{margin-top:6px}
+
+.pref-product:not(:empty){display:flex;align-items:center;justify-content:space-between;font-size:13px;margin-top:6px}
+.pref-product select,.pref-product button,.direct .wish-count{font:inherit;color:var(--green);font-weight:700;background:#eff8f1;padding:6px;border-radius:9px;border:0}
+.direct button.wish-count{font-size:12px;min-height:26px;padding:3px 8px}
+.direct .question-pair{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media(max-height:700px){.direct .order-lines{max-height:118px}.preferences .flavors{row-gap:2px}.preferences .pref-help{margin:0}}
+
+.pref-product label{display:flex;flex-direction:row;align-items:center;gap:5px;white-space:nowrap}
+.pref-product select{max-width:39vw}
+@media(max-width:899px){.direct .order-lines{max-height:clamp(112px,calc(42svh - 160px),224px)}}
+
+.direct .seat-topic,.direct[data-phase=choose] .seat-product,.direct[data-phase=first] .not-first .seat-product{display:none}
+.direct[data-phase=choose] .seat-topic,.direct[data-phase=first] .not-first .seat-topic{display:inline}
+.direct[data-phase=choose] .place .treat{visibility:hidden}
+.direct .place .tag .seat-topic,.direct .place .tag .seat-product{font:inherit;color:inherit}
+
+@media(max-width:899px) and (min-height:701px){
+ .friday.direct:is([data-phase=found],[data-phase=order]) .meal{gap:2px;--size:min(26vw,10.6svh)}
+}

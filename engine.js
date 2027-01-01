@@ -449,9 +449,15 @@ export function coverage(d){
 }
 
 // One bit per person (at most eight). Keep a shortest path for each reachable set.
-export function questionCover(d,choices){
- const topics=d.topics.filter(t=>t.group==='products-food-snacks'&&!t.pending&&!t.archive&&t.models.length)
- const base=topics.find(t=>t.slug==='food-snacks-best-office-snack')||topics[0]
+export function candidates(d,index){
+ const t=d.topics[index]
+ if(!t||t.pending||t.archive||!t.models.length)return []
+ return d.items.filter(p=>match(t,p.id)).sort((a,b)=>match(t,b.id)-match(t,a.id))
+}
+export function questionCover(d,choices,team=false){
+ const topics=d.topics.filter(t=>(team||t.group==='products-food-snacks')&&!t.pending&&!t.archive&&t.models.length)
+ const score=t=>choices.filter(id=>id&&match(t,id)).length
+ const base=team?[...topics].sort((a,b)=>score(b)-score(a))[0]:topics.find(t=>t.slug==='food-snacks-best-office-snack')||topics[0]
  const options=d.items.filter(p=>topics.some(t=>match(t,p.id)))
  const mask=t=>choices.reduce((bits,id,i)=>bits|(id&&t&&match(t,id)?1<<i:0),0)
  const paths=new Map([[0,[]]])
