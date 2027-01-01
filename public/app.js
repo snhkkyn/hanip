@@ -379,10 +379,16 @@ document.addEventListener('click',e=>{
   phase=next
   const page=main.querySelector('.direct')
   page.querySelector('.live-proof').open=false
+  delete page.dataset.swapped
   page.dataset.phase=phase
   page.querySelector(next==='first'?'.first-pass .meal-main':next==='choose'?'.story-title h1':'.direct-title h1').focus({preventScroll:true})
  }
- const actions={uncover:()=>stepTo('first'),discover:()=>stepTo('found'),skipStory:()=>stepTo('order'),restartStory:()=>stepTo('choose'),
+ const swap=on=>{
+  const page=main.querySelector('.direct')
+  page.toggleAttribute('data-swapped',on)
+  page.querySelector(on?'[data-do="discover"]':'[data-do="swapQuestion"]').focus({preventScroll:true})
+ }
+ const actions={swapQuestion:()=>swap(true),restoreQuestion:()=>swap(false),uncover:()=>stepTo('first'),discover:()=>stepTo('found'),skipStory:()=>stepTo('order'),restartStory:()=>stepTo('choose'),
  table:()=>{dialog.close();phase='order';render(true);window.scrollTo(0,0)},
  seat:()=>member(i),
  showWishes:()=>{const proof=main.querySelector('.live-proof');proof.open=true;proof.querySelector('.wish-list')?.scrollIntoView({block:'nearest'})},

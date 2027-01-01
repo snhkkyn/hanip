@@ -804,7 +804,8 @@ test('첫 질문에서 빠진 과자와 건너뛰기를 같은 테이블에 표�
  const html=onePage(d,s,false,'choose')
  assert.match(html,/data-phase="choose"/)
  assert.match(html,/체험 건너뛰기/)
- assert.match(html,/수아의 로투스가 빠졌어요/)
+ assert.match(html,/민지의 초코파이 언급이 사라졌어요/)
+ assert.match(html,/수아.*미언급/)
  assert.match(html,/class="add-seat"/)
  s.picksBySeat.fill('pie')
  assert.doesNotMatch(onePage(d,s,false,'first'),/not-first/)
@@ -830,4 +831,30 @@ test('다섯 종류의 필수 상품과 희망을 같은 테이블에서 계산�
   assert.deepEqual(candidates(d,i).map(p=>t.hits[p.id].length),list.map(p=>t.hits[p.id].length).sort((a,b)=>b-a))
  }
  assert.deepEqual(candidates({...d,topics:[]},0),[])
+})
+
+import {questionShift} from './public/engine.js'
+test('같은 팀·상품으로 질문만 바꿀 때 민지의 빈츠만 사라지고 주문은 유지된다',()=>{
+ const s=trialBasket(d,initial()),before=structuredClone(s)
+ const x=questionShift(d,s)
+ assert.equal(x.a.group,x.b.group)
+ assert.equal(x.b.label,'가성비 과자')
+ assert.deepEqual(x.lost.map(r=>[r.name,r.from,r.to]),[['민지',6,0]])
+ assert.equal(x.n,6)
+ assert.deepEqual(s,before)
+ s.people[1][1]=0
+ s.picksBySeat[1]='stick'
+ const pair=questionShift(d,s)
+ assert.equal(pair.lost.length,1)
+ assert.equal(pair.rows.length,2)
+ assert.equal(pair.rows[1].to,2)
+})
+test('공통 응답이 없거나 차이가 없을 때와 이전 주차 질문은 비교하지 않는다',()=>{
+ const s=trialBasket(d,initial()),a=d.topics[0]
+ for(const b of [{...a},{...a,models:['other']},{...a,hits:{},archive:'2026-10-25'},{...a,hits:{},pending:true}]){
+  assert.equal(questionShift({...d,topics:[a,b]},s),null)
+ }
+ const b={...a,models:[a.models[2],a.models[0]],hits:{bin:[0]}}
+ const x=questionShift({...d,topics:[a,b]},s)
+ assert.deepEqual([x.n,x.rows[0].from,x.rows[0].to,x.lost.length],[2,2,1,0])
 })
