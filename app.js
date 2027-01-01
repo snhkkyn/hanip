@@ -1,5 +1,5 @@
 import {questionCover,fillSnacks,snackDemand} from './engine.js'
-import {onePage,trialBasket,teamTable} from './view.js'
+import {onePage,trialBasket} from './view.js'
 import {snackWeek,welcome,previousGame,snackContrast} from './view.js'
 import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,coverage,basketPuzzle,savedComparison} from './engine.js'
 import {cardFacts,cardSVG,cardPNG,illustratedCard} from './card.js'
@@ -7,7 +7,7 @@ import {icon,art,avatar,picnic,animals} from './art.js'
 import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref,credit,weekPanel} from './view.js'
 const $=q=>document.querySelector(q),main=$('main'),dialog=$('dialog')
 const d=JSON.parse($('#dataset').textContent)
-let direct=true
+let direct=true,phase='choose'
 let s=initial(),historyStack=[],timer,releaseCard
 function toast(t){
  const bar=$('#notice')
@@ -25,10 +25,11 @@ function showLastSnack(){
 }
 function render(start=direct){
  direct=start
- main.innerHTML=view(d,s,historyStack.length>0,start===true)
+ main.innerHTML=view(d,s,historyStack.length>0,start===true,phase)
  showLastSnack()
 }
 function restore(){
+ phase=location.hash?'order':'choose'
 
  s=initial();historyStack=[]
  try{
@@ -70,6 +71,7 @@ window.addEventListener('hashchange',restore)
 function change(update,msg,inline=false){
  const next=structuredClone(s)
  update(next)
+ if(phase==='found')phase='order'
  if(next.picksBySeat){
   next.picksBySeat=next.people.map((_,i)=>next.picksBySeat[i]||null)
   if(direct)fillSnacks(d,next)
@@ -271,7 +273,7 @@ function prices(){
  formEl.oninput=recalc;recalc()
 }
 function bill(){
- if(Object.keys(s.pending||{}).length&&s.picksBySeat){dialog.close();render(true);main.querySelector('.order-line input[data-field="price"]:placeholder-shown')?.focus();return}
+ if(Object.keys(s.pending||{}).length&&s.picksBySeat){dialog.close();phase='order';render(true);main.querySelector('.order-line input[data-field="price"]:placeholder-shown')?.focus();return}
 
  const {lines,total,text}=settlement(d,s)
  modal('나누고 정산하기',(s.binExample&&s.cart.bin?'<p class="reward">빈츠 한 묶음은 예시 가격 4,200원이에요. 정산 전 구매가를 확인하세요.</p>':'')+'<p>직접 선택 우선 · 미배정 상품은 공용</p>'+lines.map(([name,cost,units])=>'<div class="row"><b>'+esc(name)+'</b><strong>'+cost+'</strong><small>'+esc(units)+'</small></div>').join('')+'<h3>총 '+money(total)+'</h3>'+btn('copy','정산 내역 복사','green full')+btn('share','바구니 링크 공유','pale full')+(s.picksBySeat?.every(Boolean)?btn('mealCard','간식 영수증','pale full'):'')+'<textarea hidden aria-label="정산 내역" data-settlement></textarea>')
@@ -358,11 +360,20 @@ document.addEventListener('click',e=>{
  }
  const selected=s.picksBySeat||s.people.map(()=>null)
  const choices=questionCover(d,selected)
- const replay=step=>experiment(teamTable(d,s,selected,step,!!s.tableDemo),'.meal h1')
- const actions={uncover:()=>replay(1),discover:()=>replay(2),mealBuy:()=>{render(true);main.querySelector('.order')?.scrollIntoView({block:'nearest'})},table:()=>{dialog.close();render(true);window.scrollTo(0,0)},
+ const stepTo=next=>{
+  phase=next
+  const page=main.querySelector('.direct')
+  page.querySelector('.live-proof').open=false
+  page.dataset.phase=phase
+  page.querySelector(next==='first'?'.first-pass .meal-main':next==='choose'?'.story-title h1':'.direct-title h1').focus({preventScroll:true})
+ }
+ const actions={uncover:()=>stepTo('first'),discover:()=>stepTo('found'),skipStory:()=>stepTo('order'),restartStory:()=>stepTo('choose'),
+ table:()=>{dialog.close();phase='order';render(true);window.scrollTo(0,0)},
  seat:()=>modal(s.people[i][0]+'의 과자','<div class="bite-grid">'+choices.options.map(p=>btn('pickSnack:'+p.id+':'+i,art(p.id)+esc(p.label)+(selected[i]===p.id?' ✓':''))).join('')+'</div><div class="order-tools">'+btn('person:'+i,'이름 · 캐릭터 · 취향')+(selected[i]?btn('pickSnack:none:'+i,'선택 해제'):'')+'</div>'),
  pickSnack:()=>{
   const seat=Number(b.dataset.do.split(':')[2])
+  if(phase==='first')phase='choose'
+  if(phase==='found')phase='order'
   change(v=>{v.picksBySeat=[...selected];v.picksBySeat[seat]=id==='none'?null:id;delete v.tableDemo})
   main.querySelector('[data-do="seat:'+seat+'"]')?.classList.add('nod')
  },

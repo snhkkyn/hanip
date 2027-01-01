@@ -1321,3 +1321,45 @@ dialog .choice small,dialog .note{font-size:13px}
  .direct .order-labels{padding-top:1px}
  .direct .meal .live-proof summary strong{font-size:13px}
 }
+
+/* Keep the table mounted while revealing the first answer and the order. */
+.direct :is(.story-title,.story-actions,.first-pass,.story-outcome){display:none}
+.direct:is([data-phase=choose],[data-phase=first]) :is(.direct-title,.discovery,.order,.order-foot),
+.direct[data-phase=first] .start-choices,.direct[data-phase=found] .order-status{display:none}
+.direct:is([data-phase=choose],[data-phase=first]) :is(.story-title,.story-actions),
+.direct[data-phase=first] .first-pass,.direct[data-phase=found] .story-outcome{display:block}
+.direct .live-proof summary strong span:after{content:none}
+.direct:is([data-phase=choose],[data-phase=first]) .meal{--size:min(38vw,18svh,170px);gap:clamp(8px,1.7svh,18px)}
+.direct .story-title h1{font-size:clamp(24px,7vw,32px);margin:5px auto 0;line-height:1.25}
+.direct .story-title small{color:var(--green);font-size:13px}
+.direct .story-actions p{font-size:17px;font-weight:750;color:var(--ink);margin:0;overflow-wrap:anywhere}
+.direct .story-actions button.meal-main{display:block;margin:12px auto 0;width:90%;font-size:19px}
+.direct .story-actions button.skip-story{font-weight:500;color:#466158;min-height:42px}
+.direct .story-actions small{display:block;font-size:12px}
+.direct .first-pass>div{font-size:13px}
+.direct[data-phase=first] .not-first .treat{visibility:hidden}
+.direct[data-phase=first] .not-first .toy{transform:rotate(-8deg);filter:saturate(.5)}
+.direct[data-phase=first] .not-first .tag{background:var(--apricot)}
+.direct[data-phase=found] .not-first .tag{background:var(--mint)}
+.direct:is([data-phase=choose],[data-phase=first]) .roundtable{padding-block:0 5%;row-gap:10px}
+@media(prefers-reduced-motion:no-preference){
+ .direct[data-phase=found] .not-first .treat{animation:deliver .42s}
+ .direct[data-phase=found] .not-first .toy{animation:cheer .4s .15s}
+ .direct[data-phase=found] .order{animation:order-in .28s ease-out}
+ @keyframes order-in{from{opacity:0;transform:translateY(8px)}}
+}
+@media(max-height:710px){
+ .direct:is([data-phase=choose],[data-phase=first]) .meal{--size:min(33vw,15svh);gap:7px}
+ .direct .story-actions button.meal-main{margin-top:6px}
+}
+@media(min-width:900px){
+ .direct:is([data-phase=choose],[data-phase=first]) .meal{gap:20px 44px;--size:min(19vh,182px)}
+ .direct:is([data-phase=choose],[data-phase=first]) .meal .roundtable{grid-row:1/3;grid-column:1}
+ .direct .story-title{align-self:end}
+ .direct .story-actions{align-self:start}
+}
+
+.direct .seat-count{display:flex;align-items:center;justify-content:space-between;width:90%;margin:auto}
+.direct .seat-count p{font-size:15px}
+.direct .seat-count .add-seat{font-size:14px;min-height:40px;background:white;color:var(--green);border:1px solid #bdd6c9;border-radius:20px;padding:0 12px}
+.direct .seat-count+button.meal-main{margin-top:6px}
