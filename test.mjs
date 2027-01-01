@@ -45,7 +45,7 @@ test('GitHub Pages의 모든 HTML은 첫 응답에 본문, 출처, 고유 주소
   }
  }
  assert.equal(titles.size,pages.length)
- assert.ok(files.get('index.html').includes('51,212원'))
+ assert.ok(files.get('index.html').includes('8,122원'))
  assert.ok(files.get('index.html').includes('src="/hanip/app.js"'))
 })
 const scenario=(topics,cart,budget=65000,custom={})=>({...basic(),people:topics.map((t,i)=>['팀원'+i,t,i]),cart,budget,custom})
@@ -226,7 +226,7 @@ test('갱신 지연, 빈 결과, 오류, 손상 시 마지막 정상 자료를 �
  for(const state of ['loading','pending','empty','timeout','error']){
   const html=build(json,{state,at:Date.now()}).get('/')
   assert.ok(html.includes(message({state,at:Date.now()})))
-  assert.match(html,/51,212원/)
+  assert.match(html,/8,122원/)
  }
  assert.match(build(json,{state:'loading',at:Date.now()-4000}).get('/'),/늦어지고/)
  assert.match(build('broken').get('/'),/저장한 자료를 열 수 없어요/)
@@ -655,7 +655,9 @@ test('배포용 31개 문서에서 원문 직접 연결과 공유 카드 모듈�
  }
  assert.ok(String(files.get('app.js')).includes("from './card.js'"))
  const home=String(files.get('index.html'))
- assert.match(home,/두 주 모두 2명 충족/)
+ assert.match(home,/두 주 모두 0명 충족/)
+ assert.match(home,/부분합 · 가격 제외 2개/)
+ assert.match(home,/2개 질문 · 3명 → 4명/)
  assert.match(home,/data-do="card"/)
  assert.ok(files.has('card.js'))
 })
@@ -751,4 +753,31 @@ test('다섯 과자의 모든 비어 있지 않은 선택에서 최소 질문 �
   }
  }
  assert.equal(questionCover({...d,topics:[]},['pie']).after,0)
+})
+
+import {fillSnacks,snackDemand} from './public/engine.js'
+import {trialBasket,onePage} from './public/view.js'
+test('과자 자동 담기는 사용자가 먼저 담은 수량을 보존하고 중복 선택 수량만 늘린다',()=>{
+ const s=initial()
+ s.cart.stick=1
+ s.picksBySeat=['stick','stick','pie',null]
+ fillSnacks(d,s)
+ assert.equal(s.cart.stick,2)
+ assert.equal(s.cart.pie,1)
+ assert.deepEqual(s.autoPacks,{stick:1})
+ s.picksBySeat.fill(null)
+ fillSnacks(d,s)
+ assert.deepEqual(s.cart,{...initial().cart,stick:1})
+})
+test('같은 과자를 고른 두 명에게 나눠 정산하고 가격 미입력분은 분리한다',()=>{
+ const s=trialBasket(d,initial())
+ assert.equal(snackDemand(d,s).filter(x=>!x.price).length,2)
+ s.picksBySeat[2]='stick'
+ fillSnacks(d,s)
+ assert.deepEqual(s.pending,{bin:1})
+ assert.equal(s.cart.stick,2)
+ assert.equal(split(d,s).list[2].units.stick,1)
+ assert.equal(split(d,s).list[1].units.stick,1)
+ assert.match(onePage(d,s),/부분합 · 가격 제외 1개/)
+ assert.ok(valid(s,d))
 })

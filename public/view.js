@@ -1,4 +1,4 @@
-import {questionCover} from './engine.js'
+import {questionCover,snackDemand,fillSnacks} from './engine.js'
 import {basketPuzzle,lab,coverage,analyze,split,products,solutions,missingPrices,fortnight,match} from './engine.js'
 import {icon,art,crumb,avatar,picnic} from './art.js'
 export const esc=x=>String(x).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))
@@ -72,7 +72,7 @@ export function view(d,s,undo=false,start=false){
  const pending=Object.entries(s.pending||{})
  const priceNames=[...new Set(unpriced.flatMap(r=>r.items.map(p=>p.label)))].join('·')
  const desc=ok?(a.wishes?'희망도 '+a.wishes+'개 더 담았어요.':'지금 바로 나누고 정산할 수 있어요.'):best?how+'  ·  '+a.count+'명 → '+best.count+'명  ·  '+money(a.total)+' → '+money(best.total):priceNames?priceNames+' 가격과 수량을 입력하면 비교할 수 있어요.':'예산 안에 맞는 조합을 찾지 못했어요.'
- return (start?teamTable(d,s):"")+`<section class="intro"><div><h1>${btn('title','<span>'+esc(s.title)+'</span>'+icon('pen'),'rename','바구니 이름 수정')}</h1><p>${btn('table','간식 테이블 →','taste-link')}</p></div>${btn('budget','<span>예산</span><b>'+money(s.budget)+'</b>'+icon('pen'),'budget','예산 변경')}</section>
+ return (start?onePage(d,s,undo):"")+`<section class="intro"><div><h1>${btn('title','<span>'+esc(s.title)+'</span>'+icon('pen'),'rename','바구니 이름 수정')}</h1><p>${btn('table','간식 테이블 →','taste-link')}</p></div>${btn('budget','<span>예산</span><b>'+money(s.budget)+'</b>'+icon('pen'),'budget','예산 변경')}</section>
 <div class="picnic-home"><div class="team-summary"> <section class="panel members"><div class="head"><h2>${icon('people')}우리 팀 <small>${a.count}/${s.people.length}</small></h2>${s.people.length<8?btn('new',icon('plus')+'팀원 추가','pale'):''}</div><div class="gang">${s.people.map(([name,j,n],k)=>btn("person:"+k,picnic(n,a.assigned[k])+"<b>"+esc(name)+"</b><small>"+(a.assigned[k]?icon("check")+"<span>"+esc(product(d,s,a.assigned[k]).label)+"</span>":"미반영")+"</small>",a.assigned[k]?"fed":"hungry",esc(name)+" 취향 편집")).join("")}</div> <section id="result" class="result ${ok&&a.wishes?'celebrate':''}" aria-live="polite"><div><h2>${title}</h2>${ok||!best?'<p>'+desc+'</p>':''}</div>${ok&&best?btn('solve','희망 '+(best.wishes-a.wishes)+'개 더 담기','extra-cta'):''}${btn(ok?'split':best?'solve':'gaps',(ok?'정산하기':best?'바구니 고치기':priceNames?'가격 입력':'이유 보기')+icon('arrow'),'primary')}</section><div class="trace">${credit} <span>${d.week}</span></div>${fortnight(d,s).past?btn('lab','바구니 흔들기','quick-lab'):''}<details class="team-proof"><summary>취향 근거</summary><div class="rows">${s.people.map(([name,t,n],k)=>`<div class="member-row"><button type="button" class="member" data-do="person:${k}" aria-label="${esc(name)} 이름과 취향 수정"><span class="edit">${picnic(n,a.assigned[k])}<span><b>${esc(name)} ${icon('pen')}</b><small>${d.topics[t].label}${d.topics[t].pending?'':'<time>'+(d.topics[t].archive||d.week)+'</time>'}</small>${s.people[k][3]?.length?'<small class="wish-score">희망 '+a.slots.filter(x=>x.person===k&&!x.must&&x.id).length+'/'+s.people[k][3].length+'</small>':''}</span></span><span class="status ${a.assigned[k]?'':'bad'}">${a.assigned[k]?icon('check')+product(d,s,a.assigned[k]).label:'미반영'}</span></button>${questionLink(d.topics[t],d.week,name)}</div>`).join('')}</div></details></section></div>
 <section class="panel cart"><div class="head"><h2>${icon('cart')}담은 간식 <small>${a.goods.length}</small></h2>${btn('catalog',icon('plus')+'간식','pale')}</div>
  ${pending.length?'<div class="note">가격 입력 전까지 합계에서 제외돼요.'+pending.map(([id,n])=>btn('price:'+id,product(d,s,id).label+' '+n+'묶음 가격 입력','pale')+btn('dismiss:'+id,'×','round',product(d,s,id).label+' 입력 대기 취소')).join('')+'</div>':''}
@@ -288,7 +288,7 @@ export function teamTable(d,s,choices=demoSnacks(d,s),step=0,sample=true){
  if(!r.base||!r.options.length)return welcome(d,s)
  const n=s.people.length,mask=step===1?r.first:r.all
  const label=id=>r.options.find(p=>p.id===id)?.label||'고르기'
- const unmatched=choices.flatMap((id,i)=>!(r.first&(1<<i))?[label(id)]:[])
+ const unmatched=choices.flatMap((id,i)=>id&&!(r.first&(1<<i))?[label(id)]:[])
  const found=step===1?r.before:r.after
  const head=!step?'우리 팀이 고른 과자,<br>AI도 다 찾았을까?':step===1?'첫 질문 · '+found+'/'+n+'명':r.path.length+'개 질문이면 '+found+'명 모두 찾아요'
  const links=(step===1?[r.base]:r.path).map(t=>'<a href="https://www.genrank.com/ko-kr/q/'+esc(t.slug)+'" target="_blank" rel="noopener">'+esc(t.label)+' ↗</a>').join(' + ')
@@ -299,10 +299,11 @@ export function teamTable(d,s,choices=demoSnacks(d,s),step=0,sample=true){
  const dots=v=>Array.from({length:n},(_,i)=>'<i class="'+(v&(1<<i)?'on':'')+'"></i>').join('')
  const seats=s.people.map(([name,,animal],i)=>{
   const hit=!!(mask&(1<<i)),id=choices[i]
-  const shown=!step||hit
+  const shown=id&&(step===-1||!step||hit)
   const figure='<span class="figure" aria-hidden="true"><span class="toy pet'+animal+'"></span><span class="china"></span>'+(shown?'<span class="treat">'+art(id)+'</span>':'')+'</span>'
   return btn('seat:'+i,figure+'<span class="tag"><b>'+esc(name)+'</b> · '+esc(label(id))+'</span>','place '+(!shown?'missed-plate':step===2&&!(r.first&(1<<i))?'recovered':''),name+' 과자 선택')
  }).join('')
+ if(step===-1)return seats
  return `<section class="friday supper"><div class="meal" data-step="${step}">
  <small class="meal-user">${sample?'예시 · ':''}금요일, 다음 주 간식을 주문하는 총무님</small>
  ${step?btn("table","‹ 다시 고르기","back-meal"):""}<h1 tabindex="-1">${head}</h1>
@@ -313,7 +314,44 @@ export function teamTable(d,s,choices=demoSnacks(d,s),step=0,sample=true){
  <details><summary>근거 보기</summary>과자 질문 ${r.topics.length}개에서 가장 많은 선택을 담은 최소 조합이에요. AI 한 곳 이상이 언급하면 포함해요. 수량은 별도예요.
  ${(step===1?[r.base]:r.path).map(t=>'<div>'+original(t,d.week)+'<br>'+[...new Set(choices)].filter(id=>match(t,id)).map(id=>esc(label(id))+' '+match(t,id)+'/'+t.models.length+'곳').join(' · ')+'</div>').join('')}</details>`:
  '<p>친구를 눌러 과자를 골라요</p>'}
- ${step===2?'<div class="meal-actions">'+btn('mealCard','결과 카드','meal-secondary')+btn('mealBuy','바구니에 담기','meal-main')+'</div>':btn(step?'discover':'uncover',step?'최소 질문 조합 찾기':'AI 답변 열어보기','meal-main')}
+ ${step===2?'<div class="meal-actions">'+btn('mealCard','결과 카드','meal-secondary')+btn('mealBuy','담은 상품 확인','meal-main')+'</div>':btn(step?'discover':'uncover',step?'최소 질문 조합 찾기':'AI 답변 열어보기','meal-main')}
  <small>${credit} · ${esc(d.week)}</small>
  <nav class="snack-nav" aria-label="한입만 메뉴">${btn('taste','과자 비교','nav-compare')}${btn('openCart','바구니','nav-bag')}${btn('library','내 팀','nav-team')}</nav></div></section>`
+}
+
+export function trialBasket(d,s){
+ const next={...s,cart:{},picksBySeat:demoSnacks(d,s),tableDemo:true}
+ return fillSnacks(d,next)
+}
+export function onePage(d,s,undo=false){
+ const ids=s.picksBySeat||s.people.map(()=>null)
+ const r=questionCover(d,ids)
+ if(!r.base||!r.options.length)return welcome(d,s)
+ const items=snackDemand(d,s), selected=ids.filter(Boolean).length
+ const missing=items.filter(p=>!p.price),total=items.reduce((v,p)=>v+p.price*p.packs,0)
+ const link=t=>'<a target="_blank" rel="noopener" href="https://www.genrank.com/ko-kr/q/'+esc(t.slug)+'">'+esc(t.label)+' ↗</a>'
+ const first=ids.flatMap((id,i)=>id&&!(r.first&(1<<i))?[esc(s.people[i][0])]:[])
+ const status=!selected?'캐릭터를 눌러 과자를 골라요':r.before===r.after?'첫 질문에서 '+r.after+'명 발견':r.path.length+'개 질문 · '+r.before+'명 → '+r.after+'명'
+ const row=p=>{
+  const input=(kind,label,n,max)=>'<input aria-label="'+esc(p.label+' '+label)+'" data-field="'+kind+'" data-product="'+p.id+'" type="text" inputmode="numeric" value="'+(n||'')+'" maxlength="'+max+'" placeholder="'+label+'">'
+  return '<div class="order-line">'+btn('item:'+p.id,art(p.id)+'<span>'+esc(p.label)+'</span>','order-name')+
+  '<label>'+input('pack','수량',p.qty,4)+esc(p.unit)+'</label><label>'+input('price','가격',p.price,6)+'원</label>'+
+  '<div>'+btn('less:'+p.id,'−','',p.label+' 한 묶음 빼기').replace('<button','<button '+(p.packs<=p.need?'disabled':''))+'<b>'+p.packs+'</b>'+btn('plus:'+p.id,'+','',p.label+' 한 묶음 추가')+'</div></div>'
+ }
+ return `<section class="friday supper direct"><div class="meal">
+ <div class="direct-title"><h1 tabindex="-1">우리 팀 간식${s.tableDemo?'<small>예시</small>':''}</h1>${btn('new',icon('plus')+'팀원','mini').replace('<button','<button '+(s.people.length===8?'hidden':''))}</div>
+ <div class="roundtable" data-size="${ids.length}"><span class="oak" aria-hidden="true"></span>${teamTable(d,s,ids,-1)}</div>
+ <details class="live-proof"><summary><strong>${status}</strong><span>분석 근거</span></summary>
+ <p>${link(r.base)} · ${first.length?first.join(', ')+' 미언급':'선택 '+selected+'명'}</p>
+ ${r.path.map(t=>'<div>'+original(t,d.week)+'<br>'+[...new Set(ids)].filter(id=>id&&match(t,id)).map(id=>esc(product(d,s,id).label)+' '+match(t,id)+'/'+t.models.length+'곳').join(' · ')+'</div>').join('')}
+ <p>같은 주 과자 질문 ${r.topics.length}개 중 가장 많은 선택을 포함하는 최소 조합이에요. AI 한 곳 이상이 언급하면 포함해요.</p>
+ ${btn('taste','과자 비교','pale')}${btn('lab','바구니 흔들기','pale')}${btn('fortnight','최근 조합','pale')}${btn('week','주간 변화','pale')}${btn('coverage','전체 분석','pale')}${btn('card','두 주 결과 카드','pale')}${selected===ids.length?btn('uncover','과정 보기','pale')+btn('mealCard','간식 영수증','pale'):''}</details>
+ <small class="direct-source">${credit} · ${esc(d.week)}</small>
+ <div class="order">
+ <div class="order-head">${btn('budget','예산 '+money(s.budget)+' '+icon('pen'))}${btn('catalog','+ 상품')}</div>
+ <div class="order-lines">${items.map(row).join('')||'<p>과자나 상품을 골라 주세요.</p>'}</div>
+ <div class="order-tools">${undo?btn('undo','되돌리기'):''}${btn('openCart','상세 설정')}${btn('library','내 팀')}${btn('share','링크 공유')}</div>
+ </div>
+ <div class="order-foot"><div><small>${missing.length?'부분합 · 가격 제외 '+missing.length+'개':total>s.budget?'예산 '+money(total-s.budget)+' 초과':'총액'}</small><strong>${money(total)}</strong></div>${btn('checkout',missing.length?'가격 입력':'정산 및 공유','meal-main')}</div>
+ </div></section>`
 }

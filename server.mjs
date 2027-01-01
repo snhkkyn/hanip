@@ -3,7 +3,7 @@ import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {verified} from './evidence.mjs'
 import {initial,match} from './public/engine.js'
-import {header,foot,esc,view,original,categories,money,credit} from './public/view.js'
+import {trialBasket,header,foot,esc,view,original,categories,money,credit} from './public/view.js'
 import {art,crumb} from './public/art.js'
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
 const port=Number(process.env.PORT||4177)
@@ -45,7 +45,7 @@ export function build(raw=read('data.json'),state=localState()){
  const page=(path,name,desc,body,home=false)=>{
   fresh.set(path,`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(name)} | 한입만</title><meta name="description" content="${esc(desc)}"><meta property="og:title" content="${esc(name)} | 한입만"><meta property="og:description" content="${esc(desc)}"><link rel="canonical" href="${esc(origin+path)}"><meta property="og:url" content="${esc(origin+path)}"><meta property="og:image" content="${origin}/share.svg"><link rel="stylesheet" href="/style.css"><link rel="icon" href="/logo.svg"></head><body>${header(home)}${status?'<p class="notice" role="status">'+status+' '+d.week+' 주차 자료로 계속 이용할 수 있어요. <a href="/">다시 확인</a></p>':''}<main class="${home?'':'doc'}">${home?body:'<h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p><p>'+intro+'</p>'+body+'<p>'+link('/guide','모든 상품과 질문')+link('/','간식 바구니 만들기')+'</p>'}</main>${foot(d)}${home?'<dialog aria-labelledby="dlg-title"></dialog><div id="notice" hidden role="status"></div><script type="application/json" id="dataset">'+json+'</script><script type="module" src="/app.js"></script>':''}</body></html>`)
  }
- page('/','우리 팀 과자를 찾는 최소 질문 조합','팀원이 고른 과자를 모두 찾는 최소 질문 조합을 GenRank.com AI 답변에서 확인하고, 예산에 맞춰 간식을 담고 정산하세요.',view(d,initial(),false,true),true)
+ page('/','우리 팀 과자를 찾는 최소 질문 조합','팀원이 고른 과자를 모두 찾는 최소 질문 조합을 GenRank.com AI 답변에서 확인하고, 예산에 맞춰 간식을 담고 정산하세요.',view(d,trialBasket(d,initial()),false,true),true)
  const plist=items=>items.map(p=>link(key(p),p.name)).join(' ')
  const info=t=>panel('<h2>'+qlink(t)+'</h2>'+original(t,d.week)+clink(t.group)+'<div>'+plist(d.items.filter(p=>match(t,p.id)))+'</div>')
  page('/guide','상품별 근거','GenRank.com 질문에 등장한 간식과 한입만이 연결한 판매 규격을 확인하세요.',panel(Object.keys(categories).map(clink).join(''))+panel(plist(d.items))+d.topics.filter(t=>!t.pending).map(info).join(''))

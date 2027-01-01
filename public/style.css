@@ -1207,3 +1207,77 @@ dialog .choice small,dialog .note{font-size:13px}
  body .tools-main .week-button[data-do=card]{display:none}
  body .picnic-home .panel .result h2{font-size:16px}
 }
+
+/* Selection, evidence and order stay on one page. */
+.friday.direct .meal{--size:min(28vw,12svh,120px);gap:5px}
+.direct-title,.order-head,.order-tools,.order-foot,.order-line,.order-line>div,.order-name{display:flex;align-items:center;justify-content:space-between}
+.direct-title h1 small{font-size:11px;margin-left:8px;vertical-align:middle}
+.direct .meal h1{font-size:21px}
+.direct .meal .roundtable{padding:0 9% 4%;gap:4px}
+.direct .meal .place .tag{padding:3px 8px;font-size:13px;margin-top:2px}
+.direct button:not(.place){min-height:34px;padding:4px 8px;font-size:14px}
+.direct button[hidden]{display:none}
+.direct .meal .live-proof{padding:0;background:white;border-radius:14px;text-align:left;color:var(--green)}
+.live-proof summary{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;cursor:pointer}
+.live-proof summary strong{font-size:15px}
+.live-proof summary span:after{content:" ⌄"}
+.live-proof[open] summary span:after{content:" ⌃"}
+.direct .meal .live-proof[open]{padding:0 5px 8px}
+.live-proof>div,.live-proof>p{padding:4px 8px}
+.live-proof button{margin:3px}
+.direct small.direct-source{font-size:11px}
+.order{background:white;border-radius:16px;padding:3px 10px}
+.order-head{border-bottom:1px solid var(--line)}
+.order-lines{max-height:32svh;overflow:auto;scrollbar-width:thin}
+.order .order-line{display:grid;grid-template-columns:minmax(0,1fr) 17% 24% 27%;border-bottom:1px solid #eff3ef;min-height:44px}
+.order .order-line button{padding:0;font-size:13px;color:var(--ink)}
+.order-line .order-name{gap:2px;justify-content:flex-start;font-weight:700;min-width:0}
+.order-name .art{width:31px;height:30px;flex-shrink:0}
+.order-name span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.order-line label{display:flex;align-items:center;font-size:11px;color:#596760}
+.order-line input{border:none;background:#f4f8f4;color:var(--ink);font-size:14px;margin-right:2px;border-radius:6px;min-width:0;width:75%;padding:6px 0;text-align:center;font-variant-numeric:tabular-nums}
+.order-line input:placeholder-shown{background:#fff1cc}
+.order-line input::placeholder{color:#755113}
+.order-line>div{font-size:14px}
+.order-line>div button{width:34%;background:var(--mint);border-radius:10px}
+.order-line>div button:disabled{opacity:.35}
+.order .order-tools button{font-size:12px;padding:4px;color:#456057}
+.direct .order-foot{background:var(--paper);position:sticky;bottom:0;z-index:2;gap:18px;padding:6px 6px max(7px,env(safe-area-inset-bottom))}
+.order-foot>div{text-align:left}
+.order-foot strong{display:block;font-size:20px}
+.direct .order-foot .meal-main{font-size:17px;min-height:48px}
+@media(max-width:360px),(max-height:710px){
+ .friday.direct .meal{--size:min(26vw,10.5svh);gap:3px}
+ .order{padding:1px 5px}.order-name .art{width:23px}
+ .order .order-line{min-height:38px}
+ .direct .meal .place .tag{font-size:12px}
+ .direct .meal .roundtable{padding-bottom:3%}
+ .order-line input{font-size:13px}
+}
+@media(min-width:900px){
+ .friday.direct .meal{--size:min(16svh,171px);gap:10px 40px}
+ .direct .meal .direct-title{grid-column:1;grid-row:1}
+ .direct .meal .roundtable{grid-column:1;grid-row:2/5}
+ .direct .meal .live-proof{grid-column:1;grid-row:5}
+ .direct .meal .direct-source{grid-column:1;grid-row:6}
+ .direct .meal .order{grid-column:2;grid-row:1/5;align-self:center}
+ .direct .meal .order-foot{grid-column:2;grid-row:5/7;position:static}
+ .order .order-line{min-height:59px}
+ .order-lines{max-height:50svh}
+}
+
+.order-line label,.order-line label input{margin:0}
+.order-line label{gap:2px}
+.order-line label input:focus{font-size:16px}
+.order-lines{max-height:max(160px,31svh)}
+.order-line>div button{font-size:18px!important}
+@media(max-height:720px) and (max-width:899px){
+ body:has(.direct) header nav{height:39px}
+ .direct .order-line label input{padding:3px 0}
+ .direct .order-line{height:37px;min-height:37px}
+ .direct .meal .live-proof summary{padding-block:6px}
+ .direct .meal .order-head button,.direct .order-tools button{min-height:30px}
+ .direct .order-foot{padding-block:3px}
+ .direct .order-foot .meal-main{min-height:42px}
+}
+@media(min-width:900px){.order-lines{max-height:48svh}}
