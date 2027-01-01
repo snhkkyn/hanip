@@ -421,3 +421,46 @@ export function basketPuzzle(d,s,x=lab(d,s)){
     extra.count!==after.count||extra.assigned[target]||fixed.count!==start.count||delta<=0)return null
  return {start,after,extra,fixed,target,delta}
 }
+
+// Each distinct preference has one seat. Stock and budget are unlimited here.
+export function coverage(d){
+ if(!d.previous||Date.parse(d.week)-Date.parse(d.previous.week)!==604800000)return null
+ const past=comparableTopics(d,d.previous)
+ const ids=new Set(d.items.map(p=>p.id))
+ const six=t=>t?.models?.length===6&&new Set(t.models).size===6
+ const questions=[]
+ for(const [i,t] of d.topics.entries()){
+  const old=past[i]
+  if(!six(old)||!six(t)||!t.models.every(m=>old.models.includes(m)))continue
+  const suppliers=q=>new Set(Object.entries(q.hits).filter(([id])=>ids.has(id)).flatMap(([,hits])=>hits.map(k=>q.models[k])).filter(Boolean))
+  questions.push({t,old,now:suppliers(t),before:suppliers(old)})
+ }
+ if(questions.length<4)return null
+ const choose=n=>n<4?0:n*(n-1)*(n-2)*(n-3)/24
+ const count=fn=>choose(questions.filter(fn).length)
+ const exclusions=[...new Set(questions.flatMap(q=>q.t.models))].map(id=>({
+  id,n:count(q=>[q.before,q.now].every(set=>set.size>Number(set.has(id))))
+ })).sort((a,b)=>a.n-b.n)
+ return {questions,exclusions,total:choose(questions.length),current:count(q=>q.now.size),
+  both:count(q=>q.now.size&&q.before.size),safe:count(q=>q.now.size>1&&q.before.size>1)}
+}
+
+// One bit per person (at most eight). Keep a shortest path for each reachable set.
+export function questionCover(d,choices){
+ const topics=d.topics.filter(t=>t.group==='products-food-snacks'&&!t.pending&&!t.archive&&t.models.length)
+ const base=topics.find(t=>t.slug==='food-snacks-best-office-snack')||topics[0]
+ const options=d.items.filter(p=>topics.some(t=>match(t,p.id)))
+ const mask=t=>choices.reduce((bits,id,i)=>bits|(id&&t&&match(t,id)?1<<i:0),0)
+ const paths=new Map([[0,[]]])
+ let all=0
+ for(const t of topics){
+  const bits=mask(t)
+  all|=bits
+  for(const [seen,path] of [...paths]){
+   const next=seen|bits
+   if(!paths.has(next)||paths.get(next).length>path.length+1)paths.set(next,[...path,t])
+  }
+ }
+ const count=m=>choices.filter((_,i)=>m&(1<<i)).length
+ return {base,options,topics,first:mask(base),all,path:paths.get(all),before:count(mask(base)),after:count(all)}
+}
