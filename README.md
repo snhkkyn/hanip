@@ -1,6 +1,6 @@
 # 한입만
 
-[한입만 사용하기](https://snhkkyn.github.io/hanip/) · [이전 버전 시연 · 바구니 흔들기](https://youtu.be/6AdTpfMMRjs) · [상품별 근거 보기](https://snhkkyn.github.io/hanip/guide/)
+[한입만 사용하기](https://snhkkyn.github.io/hanip/) · [최신 모바일 시연 GIF](https://raw.githubusercontent.com/snhkkyn/hanip/main/examples/meal-demo.gif) · [상품별 근거 보기](https://snhkkyn.github.io/hanip/guide/)
 
 **우리 팀이 고른 과자, 몇 가지 질문으로 다 찾을 수 있을까요?**
 
