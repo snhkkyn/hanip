@@ -496,3 +496,28 @@ export function fillSnacks(d,s){
  s.autoPacks=auto
  return s
 }
+
+// Change a single question for its respondents only. Compare identical AI panels.
+export function questionShift(d,s){
+ let best=null
+ const live=t=>t&&!t.pending&&!t.archive&&t.models.length
+ for(const a of new Set(s.people.map(p=>d.topics[p[1]]))){
+  if(!live(a))continue
+  for(const b of d.topics){
+   if(!live(b)||a===b||a.group!==b.group)continue
+   const panel=a.models.filter(m=>b.models.includes(m))
+   if(!panel.length)continue
+   const count=(t,id)=>panel.filter(m=>t.hits[id]?.includes(t.models.indexOf(m))).length
+   const rows=s.people.flatMap(([name,j],i)=>{
+    const id=s.picksBySeat?.[i]
+    if(d.topics[j]!==a||!id)return []
+    return [{name,id,i,from:count(a,id),to:count(b,id)}]
+   })
+   if(!rows.length||rows.some(x=>!x.from))continue
+   const lost=rows.filter(x=>!x.to)
+   const score=lost.length*100+rows.reduce((v,x)=>v+Math.abs(x.from-x.to),0)
+   if(score&&(!best||score>best.score))best={a,b,rows,lost,n:panel.length,score}
+  }
+ }
+ return best
+}

@@ -1382,3 +1382,19 @@ dialog .choice small,dialog .note{font-size:13px}
 @media(max-width:899px) and (min-height:701px){
  .friday.direct:is([data-phase=found],[data-phase=order]) .meal{gap:2px;--size:min(26vw,10.6svh)}
 }
+
+.direct.has-comparison[data-phase=first] .not-first .toy{filter:none;transform:none}
+.direct.has-comparison[data-phase=first] .not-first .tag{background:#fff9eb}
+.direct.has-comparison[data-phase=first] .not-first .treat{visibility:visible}
+.direct.has-comparison[data-phase=first] .not-first .seat-topic{display:none}
+.direct.has-comparison[data-phase=first] .not-first .seat-product{display:inline}
+.direct.has-comparison[data-phase=first][data-swapped] .place.drops .treat{visibility:hidden}
+.direct.has-comparison[data-phase=first][data-swapped] .place.drops .toy{filter:saturate(.35);transform:rotate(-8deg)}
+.direct.has-comparison[data-phase=first][data-swapped] .place.drops .tag{background:#ffd9bf}
+.direct:not([data-swapped]) .switch-test .after-swap,.direct[data-swapped] .switch-test .before-swap{display:none}
+.direct .switch-test a{color:var(--green);font-weight:700}
+.direct .switch-test .counts{font-size:15px;margin-top:4px}
+.direct .switch-test .retry{min-height:34px;font-size:13px;color:var(--green)}
+.direct .switch-test button.meal-main{margin-top:7px;font-size:17px}
+.direct.has-comparison[data-phase=first] .meal{gap:6px}
+@media(max-height:700px){.direct.has-comparison[data-phase=first] .meal{--size:min(32vw,14svh);gap:4px}}

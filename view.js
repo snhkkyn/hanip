@@ -1,6 +1,6 @@
-import {candidates,questionCover,snackDemand,fillSnacks} from './engine.js?v=5d2b47469f8b'
-import {basketPuzzle,lab,coverage,analyze,split,products,solutions,missingPrices,fortnight,match} from './engine.js?v=5d2b47469f8b'
-import {icon,art,crumb,avatar,picnic} from './art.js?v=5d2b47469f8b'
+import {questionShift,candidates,questionCover,snackDemand,fillSnacks} from './engine.js?v=8470e35843d6'
+import {basketPuzzle,lab,coverage,analyze,split,products,solutions,missingPrices,fortnight,match} from './engine.js?v=8470e35843d6'
+import {icon,art,crumb,avatar,picnic} from './art.js?v=8470e35843d6'
 export const esc=x=>String(x).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))
 export const money=x=>x.toLocaleString('ko-KR')+'원'
 export function settlement(d,s){
@@ -279,13 +279,13 @@ export function snackWeek(d,id){
  return lines.sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff)).map(x=>x.html).join('')||'같은 질문의 비교 자료가 없어요.'
 }
 
-function tableSeats(d,s,choices,r){
+function tableSeats(d,s,choices,r,shift){
  const label=id=>d.items.find(p=>p.id===id)?.label||'고르기'
  return s.people.map(([name,,animal],i)=>{
   const hit=!!(r.first&(1<<i)),id=choices[i]
   const shown=!!id
   const figure='<span class="figure" aria-hidden="true"><span class="toy pet'+animal+'"></span><span class="china"></span>'+(shown?'<span class="treat">'+art(id)+'</span>':'')+'</span>'
-  return btn('seat:'+i,figure+'<span class="tag"><b>'+esc(name)+'</b> · '+'<span class="seat-topic">'+esc(d.topics[s.people[i][1]].label.replace('운동할 때 마실 음료','운동 음료').replace('에너지·스포츠 음료','스포츠 음료'))+'</span><span class="seat-product">'+esc(id?label(id):'미선택')+'</span></span>','place '+(!shown?'missed-plate':!hit?'not-first':''),name+' 취향 설정')
+  return btn('seat:'+i,figure+'<span class="tag"><b>'+esc(name)+'</b> · '+'<span class="seat-topic">'+esc(d.topics[s.people[i][1]].label.replace('운동할 때 마실 음료','운동 음료').replace('에너지·스포츠 음료','스포츠 음료'))+'</span><span class="seat-product">'+esc(id?label(id):'미선택')+'</span></span>','place '+(shift?.lost.some(x=>x.i===i)?'drops ':'')+(!shown?'missed-plate':!hit?'not-first':''),name+' 취향 설정')
  }).join('')
 }
 export function trialBasket(d,s){
@@ -303,6 +303,16 @@ export function onePage(d,s,undo=false,phase='order'){
  const missing=items.filter(p=>!p.price),total=items.reduce((v,p)=>v+p.price*p.packs,0)
  const link=t=>'<a target="_blank" rel="noopener" href="https://www.genrank.com/ko-kr/q/'+esc(t.slug)+'">'+esc(t.label)+' ↗</a>'
  const unresolved=ids.length-selected
+ const shift=questionShift(d,s)
+ const focus=shift&&(shift.lost[0]||shift.rows.find(x=>x.from!==x.to))
+ const experiment=shift?'<div class="switch-test" aria-live="polite">'+
+ '<p class="before-swap">'+(shift.lost.length?'질문만 바꾸면 누가 빠질까요?':'질문만 바꾸면 몇 곳이 언급할까요?')+'</p>'+
+ '<p class="after-swap">'+(shift.lost.length?esc(focus.name)+'의 '+esc(product(d,s,focus.id).label)+(shift.lost.length>1?' 외 '+(shift.lost.length-1)+'명':'')+' 언급이 사라졌어요':'빠진 사람 없이 언급 수만 변했어요')+'</p>'+
+ '<div>'+link(shift.a)+' → '+link(shift.b)+'</div>'+
+ '<div class="counts">'+esc(product(d,s,focus.id).label)+' · 공통 AI '+shift.n+'곳 중 '+focus.from+'곳<span class="after-swap"> → '+focus.to+'곳</span></div>'+
+ btn('swapQuestion',esc(shift.b.label)+' 질문으로 바꾸기','meal-main before-swap')+
+ btn('discover','원래 취향으로 주문 확인','meal-main after-swap')+
+ btn('restoreQuestion','다시 비교','after-swap retry')+'</div>':''
  const firstMiss=ids.find((id,i)=>id&&!(r.first&(1<<i)))
  const snack=firstMiss?product(d,s,firstMiss).label:''
  const first=ids.flatMap((id,i)=>id&&!(r.first&(1<<i))?[esc(s.people[i][0])]:[])
@@ -319,27 +329,29 @@ export function onePage(d,s,undo=false,phase='order'){
   '<label>'+input('pack','수량',p.qty,4)+esc(p.unit)+'</label><label>'+input('price','가격',p.price,6)+'원</label>'+
   '<div>'+btn('less:'+p.id,'−','',p.label+' 한 묶음 빼기').replace('<button','<button '+(p.packs<=p.need?'disabled':''))+'<b>'+p.packs+'</b>'+btn('plus:'+p.id,'+','',p.label+' 한 묶음 추가')+'</div></div>'
  }
- return `<section class="friday supper direct" data-phase="${phase}"><div class="meal">
+ return `<section class="friday supper direct${shift?' has-comparison':''}" data-phase="${phase}"><div class="meal">
  <div class="story-title">
  <small>${s.tableDemo?'예시 · ':''}사무실 총무의 간식 주문 전</small>
  <h1 tabindex="-1">우리 팀 간식 취향,<br>AI도 다 찾았을까?</h1></div>
  <div class="direct-title"><div><h1 tabindex="-1">우리 팀 간식${s.tableDemo?'<small>예시</small>':''}</h1><span>총무님, 주문 전 팀 취향을 확인하세요</span></div>${btn('new',icon('plus')+'팀원','mini').replace('<button','<button '+(s.people.length===8?'hidden':''))}</div>
- <div class="roundtable" data-size="${ids.length}"><span class="oak" aria-hidden="true"></span>${tableSeats(d,s,ids,r)}</div>
+ <div class="roundtable" data-size="${ids.length}"><span class="oak" aria-hidden="true"></span>${tableSeats(d,s,ids,r,shift)}</div>
  <div class="story-actions">
  <div class="start-choices">
  <div class="seat-count"><p>캐릭터로 취향 설정</p>${ids.length<8?btn('new','＋ 팀원 '+ids.length+'/8','add-seat','팀원 추가'):'<span>8/8명</span>'}</div>
  ${btn(selected?'uncover':'seat:0',selected?'AI 답변 열어보기':'첫 취향 고르기','meal-main')}
  </div>
  <div class="first-pass">
+ ${experiment||`
  <p>${first.length===1?first[0]+'의 '+esc(snack)+((snack.charCodeAt(snack.length-1)-44032)%28?'이':'가')+' 빠졌어요':first.length?first.length+'명의 간식이 빠졌어요':unresolved?'상품 미선택 '+unresolved+'명':'선택한 간식을 모두 찾았어요!'}</p>
  <div>${link(r.base)} · ${r.before}/${ids.length}명${wishes.length?' · 희망 '+initialWishes+'/'+wishes.length:''}</div>
- ${btn('discover',recovered.length||foundWishes>initialWishes?'다른 답변에서 찾기':'장바구니 확인','meal-main')}
+ ${btn('discover',recovered.length||foundWishes>initialWishes?'다른 답변에서 찾기':'장바구니 확인','meal-main')}`}
  </div>
  ${btn('skipStory','체험 건너뛰기 →','skip-story')}
  <small>${credit} · ${esc(d.week)}</small>
  </div>
  <div class="discovery">
  <details class="live-proof"><summary><strong aria-live="polite" title="${status}"><span class="order-status">${status}</span><span class="story-outcome">${!unresolved&&recovered.length&&r.after===selected?(r.path.length===2&&r.path.includes(r.base)?'질문 하나 더, ':'')+selected+'명 모두 찾았어요!':status}</span></strong><span>분석 근거</span></summary>
+ ${shift?'<p>질문만 바꾼 결과 · '+esc(d.week)+' · 공통 AI '+shift.n+'곳</p>'+link(shift.a)+' → '+link(shift.b)+shift.rows.map(x=>'<div>'+esc(x.name)+' · '+esc(product(d,s,x.id).label)+' '+x.from+' → '+x.to+'곳</div>').join(''):''}
  <p>필수 취향별 AI 답변 · ${esc(d.week)}</p>
  ${s.people.map(([name,j],i)=>'<div>'+esc(name)+' · '+link(d.topics[j])+' '+(ids[i]?esc(product(d,s,ids[i]).label)+(match(d.topics[j],ids[i])?' '+match(d.topics[j],ids[i])+'/'+d.topics[j].models.length+'곳':' (직접 선택)'):'미선택')+'</div>').join('')}
  ${wishes.length?'<p class="wish-list">희망 · 자동 구매 제외</p>'+wishes.map(({name,t,p})=>'<div>'+esc(name)+' · '+link(t)+' '+(t.archive?'이전 자료 '+esc(t.archive):p?btn('item:'+p.id,esc(p.label)+' '+match(t,p.id)+'/'+t.models.length+'곳 ↗'):'미언급')+'</div>').join(''):''}

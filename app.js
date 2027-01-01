@@ -1,10 +1,10 @@
-import {candidates,questionCover,fillSnacks,snackDemand} from './engine.js?v=5d2b47469f8b'
-import {onePage,trialBasket} from './view.js?v=5d2b47469f8b'
-import {snackWeek,welcome,previousGame,snackContrast} from './view.js?v=5d2b47469f8b'
-import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,coverage,basketPuzzle,savedComparison} from './engine.js?v=5d2b47469f8b'
-import {cardFacts,cardSVG,cardPNG,illustratedCard} from './card.js?v=5d2b47469f8b'
-import {icon,art,avatar,picnic,animals} from './art.js?v=5d2b47469f8b'
-import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref,credit,weekPanel} from './view.js?v=5d2b47469f8b'
+import {candidates,questionCover,fillSnacks,snackDemand} from './engine.js?v=8470e35843d6'
+import {onePage,trialBasket} from './view.js?v=8470e35843d6'
+import {snackWeek,welcome,previousGame,snackContrast} from './view.js?v=8470e35843d6'
+import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,coverage,basketPuzzle,savedComparison} from './engine.js?v=8470e35843d6'
+import {cardFacts,cardSVG,cardPNG,illustratedCard} from './card.js?v=8470e35843d6'
+import {icon,art,avatar,picnic,animals} from './art.js?v=8470e35843d6'
+import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref,credit,weekPanel} from './view.js?v=8470e35843d6'
 const $=q=>document.querySelector(q),main=$('main'),dialog=$('dialog')
 const d=JSON.parse($('#dataset').textContent)
 let direct=true,phase='choose'
@@ -379,10 +379,16 @@ document.addEventListener('click',e=>{
   phase=next
   const page=main.querySelector('.direct')
   page.querySelector('.live-proof').open=false
+  delete page.dataset.swapped
   page.dataset.phase=phase
   page.querySelector(next==='first'?'.first-pass .meal-main':next==='choose'?'.story-title h1':'.direct-title h1').focus({preventScroll:true})
  }
- const actions={uncover:()=>stepTo('first'),discover:()=>stepTo('found'),skipStory:()=>stepTo('order'),restartStory:()=>stepTo('choose'),
+ const swap=on=>{
+  const page=main.querySelector('.direct')
+  page.toggleAttribute('data-swapped',on)
+  page.querySelector(on?'[data-do="discover"]':'[data-do="swapQuestion"]').focus({preventScroll:true})
+ }
+ const actions={swapQuestion:()=>swap(true),restoreQuestion:()=>swap(false),uncover:()=>stepTo('first'),discover:()=>stepTo('found'),skipStory:()=>stepTo('order'),restartStory:()=>stepTo('choose'),
  table:()=>{dialog.close();phase='order';render(true);window.scrollTo(0,0)},
  seat:()=>member(i),
  showWishes:()=>{const proof=main.querySelector('.live-proof');proof.open=true;proof.querySelector('.wish-list')?.scrollIntoView({block:'nearest'})},
