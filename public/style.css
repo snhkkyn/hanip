@@ -1398,3 +1398,52 @@ dialog .choice small,dialog .note{font-size:13px}
 .direct .switch-test button.meal-main{margin-top:7px;font-size:17px}
 .direct.has-comparison[data-phase=first] .meal{gap:6px}
 @media(max-height:700px){.direct.has-comparison[data-phase=first] .meal{--size:min(32vw,14svh);gap:4px}}
+
+/* One table for the question, the service removal and the trial replacement. */
+.direct .probe,.direct .testing,.direct .alt-label,.direct .figure .alt-treat,
+.direct[data-probe] .story-actions .first-pass,.direct[data-probe] .opening,
+.direct[data-probe] .skip-story,.direct[data-probe=now] .probe-alt,.direct[data-probe=alt] .probe-now{display:none}
+.direct[data-probe] .probe,.direct[data-probe] .testing{display:block}
+.direct .first-source{font-size:12px;color:#315848;margin-bottom:6px}
+.direct .first-source a,.direct .proof-row a{color:#175641;text-underline-offset:3px}
+.direct[data-probe] .place.not-first .treat:not(.alt-treat){visibility:visible}
+.direct[data-probe] .place.not-first .toy{filter:none;transform:none}
+.direct[data-probe] .place.not-first .seat-product{display:inline}
+.direct[data-probe] .place.not-first .seat-topic{display:none}
+.direct[data-probe] .roundtable .place.risk .treat:not(.alt-treat),
+.direct[data-probe=alt] .place.replaceable .treat:not(.alt-treat){visibility:hidden}
+.direct[data-probe=now] .place.risk .toy{transform:rotate(-9deg);filter:saturate(.35)}
+.direct[data-probe=alt] .place.replaceable .figure .alt-treat{display:block;visibility:visible}
+.direct[data-probe=alt] .roundtable .place.replaceable .seat-product{display:none}
+.direct[data-probe=alt] .place.replaceable .alt-label{display:inline}
+.direct .probe .proof-row{font-size:14px;line-height:1.55;margin:5px auto}
+.direct .probe small{font-size:12px;color:#385149}
+.direct .probe details{font-size:13px;line-height:1.55}
+.direct .probe summary,.direct .probe .keep{cursor:pointer;padding:8px;color:#245843;font-weight:650;font-size:14px}
+.direct .probe details[open]{text-align:left;margin:6px 5%;padding:8px 12px;background:#fff;border-radius:14px}
+.direct .probe details[open] div{padding:6px 0;border-top:1px solid #e5eae5}
+.direct .probe button.meal-main{font-size:16px;margin-top:7px}
+.direct .story-title h1{letter-spacing:-.04em;text-wrap:balance}
+.direct[data-probe] .story-actions{align-self:start}
+@media(max-width:899px){
+ .friday.direct[data-probe] .meal{--size:min(34vw,14.5svh);gap:6px}
+ .direct .story-title h1{font-size:clamp(22px,6.2vw,29px)}
+ .direct .probe .keep{min-height:36px}
+}
+@media(max-height:700px){
+ .friday.direct[data-probe] .meal{--size:min(32vw,13svh);gap:3px}
+ .direct .probe .proof-row{margin:2px auto;font-size:13px}
+}
+
+.direct .reveal-title,.direct[data-phase=first] .opening{display:none}
+.direct[data-phase=first]:not([data-probe]) .reveal-title{display:inline}
+.direct[data-probe=now] .place.unseen .figure .treat,.direct[data-probe=alt] .place.unseen:not(.replaceable) .figure .treat{display:none}
+.direct .team-change{display:block;line-height:1.4;color:#185a40;background:#e0f2e6;padding:6px 10px;border-radius:14px;font-size:15px;width:fit-content;margin:6px auto}
+.direct .first-source,.direct .metric-links,.direct .week-delta{font-variant-numeric:tabular-nums}
+.direct .probe .proof-row b{color:#14533b}
+.direct .story-actions .probe p{font-size:clamp(16px,4vw,19px);letter-spacing:-.03em}
+.direct .probe a,.direct .week-delta a{color:#18543e;text-decoration:underline;text-underline-offset:2px}
+.direct .story-actions .probe details[open] p{font-size:14px;margin:6px auto}
+.direct .story-actions .probe details[open]{max-height:31svh;overflow:auto}
+.direct .story-actions .probe details[open] summary{position:sticky;top:-8px;background:white}
+@media(max-height:720px){.direct[data-probe=alt] .story-title small{display:none}.direct[data-probe=alt] .team-change{font-size:14px;margin:3px auto;padding-block:3px}}

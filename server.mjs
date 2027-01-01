@@ -43,9 +43,9 @@ export function build(raw=read('data.json'),state=localState()){
  const json=JSON.stringify(d).replaceAll('<','\\u003c')
  const intro=credit+' · 가격 출처: 한국소비자원 참가격 '+d.priceDate+' 조사 · 판매가격 단순 평균'
  const page=(path,name,desc,body,home=false)=>{
-  fresh.set(path,`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(name)} | 한입만</title><meta name="description" content="${esc(desc)}"><meta property="og:title" content="${esc(name)} | 한입만"><meta property="og:description" content="${esc(desc)}"><link rel="canonical" href="${esc(origin+path)}"><meta property="og:url" content="${esc(origin+path)}"><meta property="og:image" content="${origin}/share.svg"><link rel="stylesheet" href="/style.css"><link rel="icon" href="/logo.svg"></head><body>${header(home)}${status?'<p class="notice" role="status">'+status+' '+d.week+' 주차 자료로 계속 이용할 수 있어요. <a href="/">다시 확인</a></p>':''}<main class="${home?'':'doc'}">${home?body:'<h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p><p>'+intro+'</p>'+body+'<p>'+link('/guide','모든 상품과 질문')+link('/','간식 바구니 만들기')+'</p>'}</main>${foot(d)}${home?'<dialog aria-labelledby="dlg-title"></dialog><div id="notice" hidden role="status"></div><script type="application/json" id="dataset">'+json+'</script><script type="module" src="/app.js"></script>':''}</body></html>`)
+  fresh.set(path,`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(name)} | 한입만</title><meta name="description" content="${esc(desc)}"><meta property="og:title" content="${esc(name)} | 한입만"><meta property="og:description" content="${esc(desc)}"><link rel="canonical" href="${esc(origin+path)}"><meta property="og:url" content="${esc(origin+path)}"><meta property="og:image" content="${origin}/share.svg"><link rel="stylesheet" href="/style.css"><link rel="icon" href="/logo.svg"></head><body>${header(home)}${status?'<p class="notice" role="status">'+status+' '+d.week+' 주차 자료로 계속 이용할 수 있어요. <a href="/">다시 확인</a></p>':''}<main class="${home?'':'doc'}">${home?body:'<h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p><p>'+intro+'</p>'+body+'<p>'+link('/guide','모든 상품과 질문')+link('/','간식 주문표 만들기')+'</p>'}</main>${foot(d)}${home?'<dialog aria-labelledby="dlg-title"></dialog><div id="notice" hidden role="status"></div><script type="application/json" id="dataset">'+json+'</script><script type="module" src="/app.js"></script>':''}</body></html>`)
  }
- page('/','우리 팀 간식을 찾는 최소 질문 조합','팀원 취향에 맞는 간식을 모두 찾는 최소 질문 조합을 GenRank.com AI 답변에서 확인하고, 예산에 맞춰 간식을 담고 정산하세요.',view(d,trialBasket(d,initial()),false,true),true)
+ page('/','한입만 · 우리 팀 간식 실험','같은 팀의 간식이 질문을 바꾸거나 AI 한 곳을 빼면 어떻게 달라지는지 두 주의 GenRank.com 답변으로 실험하세요.',view(d,trialBasket(d,initial(),true),false,true),true)
  const plist=items=>items.map(p=>link(key(p),p.name)).join(' ')
  const info=t=>panel('<h2>'+qlink(t)+'</h2>'+original(t,d.week)+clink(t.group)+'<div>'+plist(d.items.filter(p=>match(t,p.id)))+'</div>')
  page('/guide','상품별 근거','GenRank.com 질문에 등장한 간식과 한입만이 연결한 판매 규격을 확인하세요.',panel(Object.keys(categories).map(clink).join(''))+panel(plist(d.items))+d.topics.filter(t=>!t.pending).map(info).join(''))
@@ -57,12 +57,12 @@ export function build(raw=read('data.json'),state=localState()){
   const evidence=panel('<h2>GenRank.com API 응답 근거</h2><code>GET /api/v2/questions/results</code><p>한국어 질문 · '+esc(t.slug)+'</p><p>각 답변의 상품명 중 한입만에 연결된 항목만 표시해요. 같은 AI에서 같은 상품은 한 번만 세요.</p>'+t.models.map((m,i)=>'<div class="row"><b>'+esc(m)+'</b><small>'+esc(t.entities[i].join(', ')||'연결된 상품 없음')+'</small></div>').join(''))
   page('/q/'+t.slug,t.label,t.q+' · '+(t.archive||d.week)+' 측정 주차',original(t,d.week)+clink(t.group)+matches.map(p=>panel(art(p.id)+'<h2>'+link(key(p),p.name)+'</h2>AI '+t.models.length+'곳 중 '+t.hits[p.id].length+'곳 언급')).join('')+evidence+history)
  }
- for(const p of d.items)page(key(p),p.name,p.name+' 관련 질문과 바구니에 적용하는 포장 수량 및 가격입니다.',art(p.id)+panel(p.price?p.qty+p.unit+' · '+money(p.price)+' · '+esc(p.spec)+' · 조사 가격 '+p.survey.count+'건 평균':esc(p.spec)+' · 일치하는 조사 가격 없음 · 바구니에서 가격과 수량 직접 입력')+d.topics.filter(t=>match(t,p.id)).map(info).join(''))
+ for(const p of d.items)page(key(p),p.name,p.name+' 관련 질문과 주문표에 적용하는 포장 수량 및 가격입니다.',art(p.id)+panel(p.price?p.qty+p.unit+' · '+money(p.price)+' · '+esc(p.spec)+' · 조사 가격 '+p.survey.count+'건 평균':esc(p.spec)+' · 일치하는 조사 가격 없음 · 주문표에서 가격과 수량 직접 입력')+d.topics.filter(t=>match(t,p.id)).map(info).join(''))
  last=d;warning=status;stamp=raw;pages=fresh
  return pages
 }
 export const logo=crumb().replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')
-const social='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630"><rect width="1200" height="630" fill="#365cdb"/>'+crumb().replace('<svg ','<svg x="70" y="150" width="310" height="310" color="#ffdf72" ')+'<text x="420" y="290" font-size="122" fill="#ffda69" font-family="sans-serif" font-weight="900">한입만</text><text x="420" y="400" font-size="58" fill="white" font-family="sans-serif">우리 팀 간식 바구니</text></svg>'
+const social='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630"><rect width="1200" height="630" fill="#365cdb"/>'+crumb().replace('<svg ','<svg x="70" y="150" width="310" height="310" color="#ffdf72" ')+'<text x="420" y="290" font-size="122" fill="#ffda69" font-family="sans-serif" font-weight="900">한입만</text><text x="420" y="400" font-size="58" fill="white" font-family="sans-serif">우리 팀 간식 주문표</text></svg>'
 export function handler(req,res){
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; img-src 'self' blob:; frame-ancestors 'self'; base-uri 'none'; object-src 'none'"});res.end(data)}
  try{
@@ -73,6 +73,6 @@ export function handler(req,res){
   try{build()}catch{if(last)build('',{state:'invalid'});else return send(503,'text/html','<!doctype html><meta charset=utf-8><h1>아직 확인된 자료가 없어요.</h1><a href=\"/\">다시 확인</a>')}
   if(pages.has(path))return send(200,'text/html',pages.get(path))
   return send(404,'text/plain','페이지가 없어요.')
- }catch{return send(503,'text/plain','바구니를 열 수 없어요. 저장된 데이터를 확인해 주세요.')}
+ }catch{return send(503,'text/plain','주문표를 열 수 없어요. 저장된 데이터를 확인해 주세요.')}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)createServer(handler).listen(port,'127.0.0.1',()=>console.log('한입만 '+origin))

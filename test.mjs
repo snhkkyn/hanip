@@ -45,7 +45,7 @@ test('GitHub Pages의 모든 HTML은 첫 응답에 본문, 출처, 고유 주소
   }
  }
  assert.equal(titles.size,pages.length)
- assert.ok(files.get('index.html').includes('16,169원'))
+ assert.ok(files.get('index.html').includes('22,847원'))
  const version=files.get('index.html').match(/src="\/hanip\/app\.js(\?v=[a-f0-9]{12})"/)[1]
  assert.ok(files.get('index.html').includes('style.css'+version))
  for(const [name,src] of files)if(name.endsWith('.js')){
@@ -230,7 +230,7 @@ test('갱신 지연, 빈 결과, 오류, 손상 시 마지막 정상 자료를 �
  for(const state of ['loading','pending','empty','timeout','error']){
   const html=build(json,{state,at:Date.now()}).get('/')
   assert.ok(html.includes(message({state,at:Date.now()})))
-  assert.match(html,/16,169원/)
+  assert.match(html,/22,847원/)
  }
  assert.match(build(json,{state:'loading',at:Date.now()-4000}).get('/'),/늦어지고/)
  assert.match(build('broken').get('/'),/저장한 자료를 열 수 없어요/)
@@ -620,7 +620,7 @@ test('변경 전후와 미확정 후보를 구분하고 적용된 바구니의 �
  const r=fortnight(d,after,true)
  const f=cardFacts(d,after,r,{basket:s,result})
  assert.equal(f.both,4)
- assert.deepEqual(f.rows,[['변경 전 바구니',2],['한 묶음 교체',3],['변경 후 · 예시 가격',4]])
+ assert.deepEqual(f.rows,[['변경 전 주문표',2],['한 묶음 교체',3],['변경 후 · 예시 가격',4]])
  assert.equal(cardFacts(d,after,r).comparison,false)
  assert.doesNotMatch(cardSVG(f),/4,?200|20,?369/)
 })
@@ -660,10 +660,10 @@ test('배포용 31개 문서에서 원문 직접 연결과 공유 카드 모듈�
  assert.ok(String(files.get('app.js')).includes("from './card.js?v="))
  const home=String(files.get('index.html'))
  assert.match(home,/두 주 모두 3명 충족/)
- assert.match(home,/부분합 · 가격 제외 1개/)
+ assert.match(home,/22,847원/)
  assert.match(home,/4개 질문 · 1명 → 4명/)
  assert.match(home,/준호의 신라면 외 2명 발견/)
- assert.match(home,/사무실 간식 · 빈츠 5→6곳/)
+ assert.match(home,/지난주 없던 초코파이 등장/)
  assert.match(home,/data-do="card"/)
  assert.ok(files.has('card.js'))
 })
@@ -857,4 +857,32 @@ test('공통 응답이 없거나 차이가 없을 때와 이전 주차 질문은
  const b={...a,models:[a.models[2],a.models[0]],hits:{bin:[0]}}
  const x=questionShift({...d,topics:[a,b]},s)
  assert.deepEqual([x.n,x.rows[0].from,x.rows[0].to,x.lost.length],[2,2,1,0])
+})
+
+import {plateTest} from './public/engine.js'
+test('질문 변경으로 준호가 빠지고, 같은 서비스 한 곳을 두 주에서 빼면 민지에게 영향이 있다',()=>{
+ const s=trialBasket(d,initial(),true),snapshot=structuredClone(s)
+ assert.deepEqual(questionShift(d,s).lost.map(r=>r.name),['준호'])
+ const r=plateTest(d,s)
+ assert.equal(r.cases.length,6)
+ assert.deepEqual(r.cases[0].lost.map(x=>x.name),['민지'])
+ assert.equal(r.cases[0].model,'openai/gpt-6-luna')
+ assert.deepEqual([r.focus.id,r.focus.alt.id,r.common.length,r.both.length,r.changed.length],['pie','bin',6,0,6])
+ assert.deepEqual(s,snapshot)
+ s.picksBySeat[0]='bin'
+ fillSnacks(d,s)
+ assert.equal(s.cart.pie,undefined)
+ assert.equal(s.pending.bin,1)
+ assert.equal(plateTest(d,s).both.length,6)
+ assert.equal(plateTest({...d,previous:null},s).common.length,0)
+ s.picksBySeat[0]=null
+ assert.equal(plateTest(d,s).common.length,0)
+})
+test('첫 HTML에서 두 실험의 출처와 주차를 결과 근처에 표시한다',()=>{
+ const html=build().get('/')
+ for(const key of ['first-source','metric-links','proof-row']){
+  const part=html.split('class="'+key+'"')[1].split('</div>')[0]
+  assert.match(part,/href="https:\/\/www.genrank.com\/ko-kr\/q\//)
+  assert.ok(part.includes(d.week))
+ }
 })

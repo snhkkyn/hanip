@@ -1,5 +1,5 @@
 export const initial=()=>({
- version:3,title:"우리 팀 간식 바구니",budget:100000,
+ version:3,title:"우리 팀 간식 주문표",budget:100000,
  people:[["민지",0,0,[6]],["준호",8,1,[0]],["수아",12,2,[7]],["지우",3,3,[2]]],
  cart:{pie:1,mix:1,drink:1,noodle:1},custom:{}
 })
@@ -386,7 +386,7 @@ export function lab(d,s){
  const scenarios=[models.map(m=>[m]),models.flatMap((m,i)=>models.slice(i+1).map(b=>[m,b]))]
  const stats=cart=>scenarios.map(cases=>[true,false].reduce((n,old)=>n+cases.filter(x=>run(cart,x,old).count===team.people.length).length,0))
  const base=r.single?.now.cart||s.cart
- const rows=[{label:r.single?'한 묶음 교체':'현재 바구니',cart:base}]
+ const rows=[{label:r.single?'한 묶음 교체':'현재 주문표',cart:base}]
  const goods=products(d,s)
  let overlap
  for(const [name,j] of team.people){
@@ -520,4 +520,40 @@ export function questionShift(d,s){
   }
  }
  return best
+}
+
+// Hold each person's question and product fixed; remove one service by ID, not array position.
+export function plateTest(d,s){
+ const live=t=>t&&!t.pending&&!t.archive&&t.models.length
+ const previous=d.previous?.week<d.week?d.previous:null
+ const rows=s.people.map(([name,j],i)=>{
+  const t=d.topics[j],id=s.picksBySeat?.[i]
+  if(!id||!live(t))return null
+  const old=previous?.topics.find(u=>live(u)&&u.slug===t.slug&&u.q===t.q)
+  const sources=(q,key)=>q.models.filter((_,k)=>q.hits[key]?.includes(k))
+  const score=key=>{
+   const now=sources(t,key),then=old?sources(old,key):null
+   const floor=Math.min(now.length,then?.length??now.length)
+   return {id:key,now,then,floor}
+  }
+  const pick=score(id)
+  const alt=candidates(d,j).map(p=>score(p.id)).filter(p=>p.floor>pick.floor&&p.floor>=2)
+    .sort((a,b)=>b.floor-a.floor||b.now.length-a.now.length)[0]
+  return {i,name,t,old,...pick,alt}
+ }).filter(Boolean)
+ const cases=[...new Set(rows.flatMap(x=>x.t.models))].map(model=>{
+  const lost=rows.filter(x=>x.now.length===1&&x.now[0]===model)
+  return {model,lost}
+ }).sort((a,b)=>b.lost.length-a.lost.length)
+ const focus=cases[0]?.lost[0]||[...rows].sort((a,b)=>a.floor-b.floor)[0]
+ const robust=rows.filter(x=>x.old&&x.floor>=2).length
+ // Test the same omission in BOTH weeks. Missing questions are not negative evidence.
+ const common=rows.length===s.people.length&&rows.every(r=>r.old)
+  ?cases.map(c=>c.model).filter(m=>rows.every(r=>r.old.models.includes(m)&&r.t.models.includes(m))):[]
+ const survivors=alt=>common.filter(m=>rows.every(r=>{
+  const p=alt&&r===focus?focus.alt:r
+  return p.now.some(k=>k!==m)&&p.then.some(k=>k!==m)
+ }))
+ return {cases,rows,focus,robust,known:rows.filter(x=>x.old).length,week:previous?.week,
+  common,both:survivors(false),changed:focus?.alt?survivors(true):[]}
 }

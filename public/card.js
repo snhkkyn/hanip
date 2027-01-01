@@ -8,10 +8,10 @@ export function cardFacts(d,s,r,previousOrder){
  const applied=r.both&&previousOrder?.result.status==='ready'&&!previousOrder.result.both
  const base=applied?previousOrder.result:r
  const change=signal(d,applied?previousOrder.basket:s,base)
- const rows=[[applied?'변경 전 바구니':'현재 바구니',base.stability.both]]
+ const rows=[[applied?'변경 전 주문표':'현재 주문표',base.stability.both]]
  if(base.single&&base.single.stability.both<n)rows.push(['한 묶음 교체',base.single.stability.both])
  if(applied){
-  rows.push([s.binExample&&s.cart.bin?'변경 후 · 예시 가격':'변경 후 바구니',both])
+  rows.push([s.binExample&&s.cart.bin?'변경 후 · 예시 가격':'변경 후 주문표',both])
  }else if(!r.both&&r.plan){
   const label={price:'두 주 후보 · 가격 미확정',over:'두 주 후보 · 예산 초과',ready:s.binExample&&r.plan.cart.bin?'두 주 조합 · 예시 가격':'두 주 조합'}
   rows.push([label[r.status],r.plan.stability.both])
@@ -21,10 +21,10 @@ export function cardFacts(d,s,r,previousOrder){
   title:change.t.label+' · AI 언급 수',
   lines:[change.changed,change.common].map(p=>p.label+'  '+pairLabel(change.t,change.p,p.id))
  }:{
-  title:'현재 바구니 · 필수 취향 반영',
+  title:'현재 주문표 · 필수 취향 반영',
   lines:[d.previous.week+'    '+r.before.count+'명',d.week+'    '+r.now.count+'명']
  }
- return {n,both,once,neither,rows,fact,comparison:applied||rows[0][0]==='현재 바구니',dates:d.previous.week+'  →  '+d.week}
+ return {n,both,once,neither,rows,fact,comparison:applied||rows[0][0]==='현재 주문표',dates:d.previous.week+'  →  '+d.week}
 }
 
 export function cardSVG(f){
@@ -41,7 +41,7 @@ export function cardSVG(f){
   '<rect width="540" height="675" fill="#fff6df"/><rect x="18" y="18" width="504" height="639" rx="30" fill="#fff"/>'+
   '<rect x="18" y="18" width="504" height="202" rx="30" fill="#e3f3e7"/>'+
   mascot(crumb(),43,38,34)+text(84,64,'한입만  /  우리 팀 간식 기록',19,800,blue)+
-  text(44,112,'같은 바구니로 두 주 모두',25)+text(44,163,f.n+'명 중 '+f.both+'명 충족',38,900,blue)+
+  text(44,112,'같은 주문표로 두 주 모두',25)+text(44,163,f.n+'명 중 '+f.both+'명 충족',38,900,blue)+
   text(44,197,'한 주만 '+f.once+'명   ·   두 주 모두 미반영 '+f.neither+'명',17,600,muted)+
   mascot(picnic(0,f.both?'biscuit':null),354,59,94)+mascot(picnic(2,f.both===f.n?'biscuit':null),417,109,78)+
   text(44,260,f.comparison?'두 주 모두 채운 인원':'우리 팀의 배정 결과',21,800)+
