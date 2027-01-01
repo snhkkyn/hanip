@@ -331,7 +331,13 @@ export function onePage(d,s,undo=false){
  const missing=items.filter(p=>!p.price),total=items.reduce((v,p)=>v+p.price*p.packs,0)
  const link=t=>'<a target="_blank" rel="noopener" href="https://www.genrank.com/ko-kr/q/'+esc(t.slug)+'">'+esc(t.label)+' ↗</a>'
  const first=ids.flatMap((id,i)=>id&&!(r.first&(1<<i))?[esc(s.people[i][0])]:[])
- const status=!selected?'캐릭터를 눌러 과자를 골라요':r.before===r.after?'첫 질문에서 '+r.after+'명 발견':r.path.length+'개 질문 · '+r.before+'명 → '+r.after+'명'
+ const recovered=ids.flatMap((id,i)=>id&&!(r.first&(1<<i))&&(r.all&(1<<i))?[i]:[])
+ const who=recovered[0]
+ const status=!selected?'캐릭터를 눌러 과자를 골라요':recovered.length?
+  esc(s.people[who][0])+'의 '+esc(product(d,s,ids[who]).label)+(recovered.length>1?' 외 '+(recovered.length-1)+'명':'')+' 발견!':
+  r.before===selected?'첫 질문에 '+selected+'명 모두 등장':'AI 미언급 '+(selected-r.after)+'명'
+ const refs=[...new Set([r.base,...r.path])]
+ const change=weeklyMention(d,r.base,ids)
  const row=p=>{
   const input=(kind,label,n,max)=>'<input aria-label="'+esc(p.label+' '+label)+'" data-field="'+kind+'" data-product="'+p.id+'" type="text" inputmode="numeric" value="'+(n||'')+'" maxlength="'+max+'" placeholder="'+label+'">'
   return '<div class="order-line">'+btn('item:'+p.id,art(p.id)+'<span>'+esc(p.label)+'</span>','order-name')+
@@ -339,19 +345,44 @@ export function onePage(d,s,undo=false){
   '<div>'+btn('less:'+p.id,'−','',p.label+' 한 묶음 빼기').replace('<button','<button '+(p.packs<=p.need?'disabled':''))+'<b>'+p.packs+'</b>'+btn('plus:'+p.id,'+','',p.label+' 한 묶음 추가')+'</div></div>'
  }
  return `<section class="friday supper direct"><div class="meal">
- <div class="direct-title"><h1 tabindex="-1">우리 팀 간식${s.tableDemo?'<small>예시</small>':''}</h1>${btn('new',icon('plus')+'팀원','mini').replace('<button','<button '+(s.people.length===8?'hidden':''))}</div>
+ <div class="direct-title"><div><h1 tabindex="-1">우리 팀 간식${s.tableDemo?'<small>예시</small>':''}</h1><span>총무님, 주문 전 팀 취향을 확인하세요</span></div>${btn('new',icon('plus')+'팀원','mini').replace('<button','<button '+(s.people.length===8?'hidden':''))}</div>
  <div class="roundtable" data-size="${ids.length}"><span class="oak" aria-hidden="true"></span>${teamTable(d,s,ids,-1)}</div>
- <details class="live-proof"><summary><strong>${status}</strong><span>분석 근거</span></summary>
+ <div class="discovery">
+ <details class="live-proof"><summary><strong aria-live="polite" title="${status}">${status}</strong><span>분석 근거</span></summary>
+ <p>최소 ${r.path.length}개 질문 · ${r.before}명 → ${r.after}명</p>
  <p>${link(r.base)} · ${first.length?first.join(', ')+' 미언급':'선택 '+selected+'명'}</p>
  ${r.path.map(t=>'<div>'+original(t,d.week)+'<br>'+[...new Set(ids)].filter(id=>id&&match(t,id)).map(id=>esc(product(d,s,id).label)+' '+match(t,id)+'/'+t.models.length+'곳').join(' · ')+'</div>').join('')}
  <p>같은 주 과자 질문 ${r.topics.length}개 중 가장 많은 선택을 포함하는 최소 조합이에요. AI 한 곳 이상이 언급하면 포함해요.</p>
  ${btn('taste','과자 비교','pale')}${btn('lab','바구니 흔들기','pale')}${btn('fortnight','최근 조합','pale')}${btn('week','주간 변화','pale')}${btn('coverage','전체 분석','pale')}${btn('card','두 주 결과 카드','pale')}${selected===ids.length?btn('uncover','과정 보기','pale')+btn('mealCard','간식 영수증','pale'):''}</details>
- <small class="direct-source">${credit} · ${esc(d.week)}</small>
+  <div class="question-pair">${refs.map(link).join(' → ')}</div>
+ ${change?'<div class="week-delta">'+esc(change)+'</div>':''}
+ <small class="direct-source">${credit} · ${esc(d.week)}</small></div>
  <div class="order">
  <div class="order-head">${btn('budget','예산 '+money(s.budget)+' '+icon('pen'))}${btn('catalog','+ 상품')}</div>
+ <div class="order-labels"><span>상품</span><span>포장 수량</span><span>묶음 가격</span><span>구매 수량</span></div>
  <div class="order-lines">${items.map(row).join('')||'<p>과자나 상품을 골라 주세요.</p>'}</div>
  <div class="order-tools">${undo?btn('undo','되돌리기'):''}${btn('openCart','상세 설정')}${btn('library','내 팀')}${btn('share','링크 공유')}</div>
  </div>
  <div class="order-foot"><div><small>${missing.length?'부분합 · 가격 제외 '+missing.length+'개':total>s.budget?'예산 '+money(total-s.budget)+' 초과':'총액'}</small><strong>${money(total)}</strong></div>${btn('checkout',missing.length?'가격 입력':'정산 및 공유','meal-main')}</div>
  </div></section>`
+}
+
+export function weeklyMention(d,t,ids){
+ const previous=d.previous
+ if(!previous||previous.week>=d.week)return ''
+ const old=previous.topics.find(p=>!p.archive&&!p.pending&&p.slug===t.slug&&p.q===t.q)
+ if(!old?.models?.length)return ''
+ const common=t.models.filter(m=>old.models.includes(m))
+ const changes=[]
+ for(const id of new Set(ids.filter(Boolean))){
+  const count=q=>common.filter(m=>q.hits[id]?.includes(q.models.indexOf(m))).length
+  const a=count(old),b=count(t)
+  if(a!==b)changes.push({a,b,label:d.items.find(p=>p.id===id)?.label})
+ }
+ changes.sort((x,y)=>Number(!y.a||!y.b)-Number(!x.a||!x.b))
+ const c=changes[0]
+ if(!c)return ''
+ if(!c.a&&Date.parse(d.week)-Date.parse(previous.week)===604800000)return t.label+' · 지난주 없던 '+c.label+' 등장'
+ const dates=previous.week.slice(5).replace('-','.')+'→'+d.week.slice(5).replace('-','.')
+ return dates+' · '+t.label+' · '+c.label+' '+c.a+'→'+c.b+'곳'
 }
