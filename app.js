@@ -1,5 +1,5 @@
-import {questionCover} from './engine.js'
-import {demoSnacks,teamTable} from './view.js'
+import {questionCover,fillSnacks,snackDemand} from './engine.js'
+import {onePage,trialBasket,teamTable} from './view.js'
 import {snackWeek,welcome,previousGame,snackContrast} from './view.js'
 import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,coverage,basketPuzzle,savedComparison} from './engine.js'
 import {cardFacts,cardSVG,cardPNG,illustratedCard} from './card.js'
@@ -7,7 +7,7 @@ import {icon,art,avatar,picnic,animals} from './art.js'
 import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref,credit,weekPanel} from './view.js'
 const $=q=>document.querySelector(q),main=$('main'),dialog=$('dialog')
 const d=JSON.parse($('#dataset').textContent)
-let selected=[],pickedSeats=new Set(),sample=true,teamKey=""
+let direct=true
 let s=initial(),historyStack=[],timer,releaseCard
 function toast(t){
  const bar=$('#notice')
@@ -23,7 +23,8 @@ function showLastSnack(){
  if(!target||!last||location.hash||target.parentElement.querySelector(".last-bite"))return
  target.insertAdjacentHTML('afterend',btn('revisit:'+last.id,'지난 선택 · '+esc(last.label)+' 주간 변화 →','last-bite'))
 }
-function render(start=false){
+function render(start=direct){
+ direct=start
  main.innerHTML=view(d,s,historyStack.length>0,start===true)
  showLastSnack()
 }
@@ -32,6 +33,7 @@ function restore(){
  s=initial();historyStack=[]
  try{
   const saved=location.hash?decodeURIComponent(location.hash.slice(1)):(localStorage.getItem('hanip-v3')||localStorage.getItem('hanip-v2')||localStorage.getItem('hanip-v1'))
+  if(!saved)s=trialBasket(d,s)
   if(saved){
    const challenge=location.hash&&saved.startsWith('quiz:')
    const raw=JSON.parse(challenge?saved.slice(5):saved)
@@ -51,7 +53,10 @@ function restore(){
   render()
   main.insertAdjacentHTML('afterbegin',welcome(d,s,snack,pair))
   history.replaceState(null,'',appRoot)
- }else render(!location.hash)
+ }else{
+  if(s.picksBySeat)fillSnacks(d,s)
+  render(!location.hash||!!s.picksBySeat)
+ }
  const savedTeam=!location.hash&&readTeams()[0]
  if(savedTeam&&savedTeam.week<d.week){
   const note=document.createElement('button')
@@ -62,18 +67,38 @@ function restore(){
 }
 restore()
 window.addEventListener('hashchange',restore)
-function change(update,msg){
+function change(update,msg,inline=false){
  const next=structuredClone(s)
  update(next)
+ if(next.picksBySeat){
+  next.picksBySeat=next.people.map((_,i)=>next.picksBySeat[i]||null)
+  if(direct)fillSnacks(d,next)
+  else if(JSON.stringify(next.cart)!==JSON.stringify(s.cart)){
+   next.autoPacks={}
+   const available=Object.fromEntries(snackDemand(d,next).map(p=>[p.id,p.packs*p.qty]))
+   next.picksBySeat=next.picksBySeat.map(id=>id&&available[id]>0&&available[id]--?id:null)
+  }
+ }
  if(!valid(next,d)){toast('이름, 가격, 묶음 수를 확인해 주세요.');return}
  historyStack.push(s);if(historyStack.length>30)historyStack.shift()
- s=next;save(msg)
+ s=next;save(msg,inline)
 }
-function save(msg){
+function save(msg,inline=false){
  dialog.close()
  if(location.hash)history.replaceState(null,'',appRoot)
  try{localStorage.setItem('hanip-v3',JSON.stringify(s))}catch{msg='이 기기에는 변경 내용을 저장할 수 없어요.'}
- render();if(msg)toast(msg)
+ if(inline){
+  const temp=document.createElement('template')
+  temp.innerHTML=onePage(d,s,true)
+  main.querySelector('.order-foot>div').innerHTML=temp.content.querySelector('.order-foot>div').innerHTML
+  main.querySelector('[data-do=checkout]').textContent=temp.content.querySelector('[data-do=checkout]').textContent
+  if(!main.querySelector('.order-tools [data-do=undo]'))main.querySelector('.order-tools').prepend(temp.content.querySelector('[data-do=undo]'))
+  main.querySelectorAll('.order-line').forEach((line,i)=>{
+   const row=temp.content.querySelectorAll('.order-line')[i]
+   if(row){line.querySelector('b').textContent=row.querySelector('b').textContent;line.lastElementChild.firstElementChild.disabled=row.lastElementChild.firstElementChild.disabled}
+  })
+ }else render()
+ if(msg)toast(msg)
 }
 function modal(title,body){
  releaseCard?.()
@@ -246,8 +271,10 @@ function prices(){
  formEl.oninput=recalc;recalc()
 }
 function bill(){
+ if(Object.keys(s.pending||{}).length&&s.picksBySeat){dialog.close();render(true);main.querySelector('.order-line input[data-field="price"]:placeholder-shown')?.focus();return}
+
  const {lines,total,text}=settlement(d,s)
- modal('나누고 정산하기',(s.binExample&&s.cart.bin?'<p class="reward">빈츠 한 묶음은 예시 가격 4,200원이에요. 정산 전 구매가를 확인하세요.</p>':'')+'<p>취향별 분담 예시 · 미배정 상품은 공용</p>'+lines.map(([name,cost,units])=>'<div class="row"><b>'+esc(name)+'</b><strong>'+cost+'</strong><small>'+esc(units)+'</small></div>').join('')+'<h3>총 '+money(total)+'</h3>'+btn('copy','정산 내역 복사','green full')+'<small>사람별 분담금과 상품별 수량·금액을 복사해요.</small><textarea hidden aria-label="정산 내역" data-settlement></textarea>')
+ modal('나누고 정산하기',(s.binExample&&s.cart.bin?'<p class="reward">빈츠 한 묶음은 예시 가격 4,200원이에요. 정산 전 구매가를 확인하세요.</p>':'')+'<p>직접 선택 우선 · 미배정 상품은 공용</p>'+lines.map(([name,cost,units])=>'<div class="row"><b>'+esc(name)+'</b><strong>'+cost+'</strong><small>'+esc(units)+'</small></div>').join('')+'<h3>총 '+money(total)+'</h3>'+btn('copy','정산 내역 복사','green full')+btn('share','바구니 링크 공유','pale full')+(s.picksBySeat?.every(Boolean)?btn('mealCard','간식 영수증','pale full'):'')+'<textarea hidden aria-label="정산 내역" data-settlement></textarea>')
  $('textarea').value=text
 }
 function alternative(best){
@@ -291,7 +318,7 @@ function bookmark(){
 function loadTeam(i,onlyTeam){
  const entry=readTeams()[i]
  if(!entry)return library()
- change(v=>{delete v.binExample;Object.assign(v,structuredClone(entry.basket));if(onlyTeam){delete v.binExample;v.cart={};v.custom={};v.pending={}}},'현재 주차와 가격으로 다시 계산했어요.')
+ change(v=>{delete v.binExample;delete v.autoPacks;delete v.picksBySeat;delete v.tableDemo;Object.assign(v,structuredClone(entry.basket));if(onlyTeam){delete v.binExample;v.cart={};v.custom={};v.pending={};delete v.picksBySeat;delete v.autoPacks;delete v.tableDemo}},'현재 주차와 가격으로 다시 계산했어요.')
 }
 function compareSaved(basket){
  const before=analyze(d,basket),now=analyze(d,s)
@@ -322,21 +349,32 @@ document.addEventListener('click',e=>{
  if(!b)return
  const [a,id]=b.dataset.do.split(':'),i=Number(id)
  const experiment=(html,focus)=>{
+   dialog.close()
    main.querySelector('.friday')?.remove()
    main.insertAdjacentHTML('afterbegin',html)
    if(main.querySelector('.bite-grid'))showLastSnack()
    window.scrollTo(0,0)
    main.querySelector(focus)?.focus({preventScroll:true})
  }
- if(teamKey!==JSON.stringify(s.people)){
-  teamKey=JSON.stringify(s.people);selected=demoSnacks(d,s);pickedSeats.clear();sample=true
- }
- const meal=step=>{dialog.close();experiment(teamTable(d,s,selected,step,sample),'.meal h1')}
+ const selected=s.picksBySeat||s.people.map(()=>null)
  const choices=questionCover(d,selected)
- const actions={table:()=>meal(0),uncover:()=>meal(1),discover:()=>meal(2),
- seat:()=>modal(s.people[i][0]+'의 과자','<div class="bite-grid">'+choices.options.map(p=>btn('pickSnack:'+p.id+':'+i,art(p.id)+esc(p.label)+(selected[i]===p.id?' ✓':''))).join('')+'</div>'),
- pickSnack:()=>{selected[Number(b.dataset.do.split(':')[2])]=id;pickedSeats.add(Number(b.dataset.do.split(':')[2]));sample=pickedSeats.size<selected.length;meal(0);main.querySelector('[data-do="seat:'+b.dataset.do.split(':')[2]+'"]')?.classList.add('nod')},
- mealBuy:()=>mealPurchase(selected),mealCard:()=>mealCard(selected,sample),
+ const replay=step=>experiment(teamTable(d,s,selected,step,!!s.tableDemo),'.meal h1')
+ const actions={uncover:()=>replay(1),discover:()=>replay(2),mealBuy:()=>{render(true);main.querySelector('.order')?.scrollIntoView({block:'nearest'})},table:()=>{dialog.close();render(true);window.scrollTo(0,0)},
+ seat:()=>modal(s.people[i][0]+'의 과자','<div class="bite-grid">'+choices.options.map(p=>btn('pickSnack:'+p.id+':'+i,art(p.id)+esc(p.label)+(selected[i]===p.id?' ✓':''))).join('')+'</div><div class="order-tools">'+btn('person:'+i,'이름 · 캐릭터 · 취향')+(selected[i]?btn('pickSnack:none:'+i,'선택 해제'):'')+'</div>'),
+ pickSnack:()=>{
+  const seat=Number(b.dataset.do.split(':')[2])
+  change(v=>{v.picksBySeat=[...selected];v.picksBySeat[seat]=id==='none'?null:id;delete v.tableDemo})
+  main.querySelector('[data-do="seat:'+seat+'"]')?.classList.add('nod')
+ },
+ plus:()=>change(v=>{const cart=v.cart[id]?v.cart:v.pending;if(cart[id]<20)cart[id]++}),
+ less:()=>change(v=>{const cart=v.cart[id]?v.cart:v.pending;if(--cart[id]<=0)delete cart[id]}),
+ checkout:()=>{
+  const missing=main.querySelector('.order-line input[data-field="price"]:placeholder-shown')
+  if(missing){missing.focus();return}
+  if(!Object.keys(s.cart).length)return toast('먼저 과자를 골라 주세요.')
+  bill()
+ },
+ mealCard:()=>mealCard(selected,!!s.tableDemo),
  shareTaste:()=>{
    const {a,b:other,left,right,rows}=snackContrast(d,id,Number(b.dataset.do.split(':')[2]))
    const label=product(d,s,id).label
@@ -350,7 +388,7 @@ document.addEventListener('click',e=>{
    experiment(welcome(d,s,id),'[aria-pressed=true]')
  },
  switchQuestion:()=>experiment(welcome(d,s,b.dataset.do.split(':')[2],i),'[aria-pressed=true]'),
- oldGame:()=>experiment(previousGame(d,s)||welcome(d,s),'.shake-now'),openTeam:()=>{dialog.close();render()},openCart:()=>render(),shakeNow:()=>laboratory(false,true),coverage:showCoverage,more:()=>modal("바구니 더보기",'<div class="more-controls">'+btn('lab','바구니 흔들기','quiet')+btn('card','결과 카드','quiet')+$(".under").innerHTML+'</div>'+$(".insight details").outerHTML+'<div class="more-source">'+$("footer").innerHTML+'</div>'),lab:laboratory,fortnight:()=>twoWeeks(s),keepPair,
+ oldGame:()=>experiment(previousGame(d,s)||welcome(d,s),'.shake-now'),openTeam:()=>{dialog.close();render()},openCart:()=>{dialog.close();render(false)},shakeNow:()=>laboratory(false,true),coverage:showCoverage,more:()=>modal("바구니 더보기",'<div class="more-controls">'+btn('lab','바구니 흔들기','quiet')+btn('card','결과 카드','quiet')+$(".under").innerHTML+'</div>'+$(".insight details").outerHTML+'<div class="more-source">'+$("footer").innerHTML+'</div>'),lab:laboratory,fortnight:()=>twoWeeks(s),keepPair,
  card:()=>showCard(s,false),'pair-card':()=>showCard(pairDraft,true),
  'pair-price':()=>pairPrice(id),'back-pair':()=>twoWeeks(pairDraft),
  prices,defaults:()=>change(v=>restorePrices(v,d)),dismiss:()=>change(v=>delete v.pending[id]),week:showWeek,library,bookmark,cheapest,load:()=>loadTeam(i,false),team:()=>loadTeam(i,true),
@@ -360,7 +398,7 @@ document.addEventListener('click',e=>{
  help:()=>modal('한입만 사용 방법','<h3>1. 이름과 취향을 바꿔요</h3><p>처음 고른 간식은 필수, 다른 종류는 희망이에요. 별표로 필수를 바꾸고 선택한 항목을 다시 누르면 취소돼요.</p><h3>2. 예산을 정하고 상품을 담아요</h3><p>간식 목록에서 가격이 없는 상품은 직접 입력해 담으세요. 합계 옆 가격 수정에서 구매가와 포장 수량을 바꿀 수 있어요. 수량은 묶음 기준이고 *는 직접 입력한 값이에요.</p><h3>3. 빠진 사람이 있는지 확인해요</h3><p>팀원 옆 원문에서 GenRank 질문을 확인해요. 조합을 적용한 뒤 정산 화면에서 사람별 분담금과 상품별 금액을 복사하세요.</p><h3>4. 두 주 모두 맞는지 비교해요</h3><p>최근 조합 찾기에서 같은 사람이 두 번 모두 필수 상품을 받는지 확인하세요. 결과 카드는 이름과 금액을 빼고 이미지로 공유해요. 내 팀에 저장하면 다음 측정 자료가 반영된 뒤 다시 비교할 수 있어요.</p>'+btn('basis','취향 반영 기준','pale full')+btn('reset','예시로 초기화','quiet full')),
  basis:()=>modal('취향 반영 기준','<p>필수는 한 사람당 하나이고, 다른 종류에서 고른 희망은 여유가 있을 때 추가해요. 팀원이 고른 질문에 대한 AI 답변에서 언급된 상품이 바구니에 있고, 그중 한 개 이상을 배정할 수 있으면 반영으로 표시해요.</p><p>사람마다 한 개씩 먼저 배정해 최대한 많이 챙겨요. 같은 상품의 남은 수량은 정산할 때 나눠요.</p>'+note+d.topics.filter(t=>!t.pending).map(t=>'<div class="row"><b>'+t.label+'</b> · '+proof(d,t)+'</div>').join('')),
  reset:()=>modal('예시로 초기화할까요?','<p>바구니와 팀원, 직접 입력한 가격을 처음 상태로 되돌려요.</p>'+btn('clear','초기화','green full')+btn('close','취소','full')),
- clear:()=>{historyStack.push(s);s=initial();save()},
+ clear:()=>{historyStack.push(s);s=direct?trialBasket(d,initial()):initial();save()},
  title:()=>form('바구니 이름',field('title','이름',s.title,26),o=>change(v=>v.title=o.title)),
  budget:()=>{
   form('우리 예산',field('budget','총 예산 (원)',s.budget,9999999,true)+'<p class="per-person"></p>'+btn('example','예시 예산 100,000원','pale'),o=>change(v=>v.budget=+o.budget))
@@ -369,7 +407,7 @@ document.addEventListener('click',e=>{
   input.oninput()
  },
  example:()=>{const input=$('input[name=budget]');input.value=100000;input.oninput()},
- person:()=>member(i),new:()=>member(s.people.length),del:()=>change(v=>v.people.splice(i,1)),
+ person:()=>member(i),new:()=>member(s.people.length),del:()=>change(v=>{v.people.splice(i,1);v.picksBySeat?.splice(i,1)}),
  why:()=>evidence(i),item:()=>item(id),
  price:()=>{const p=product(d,s,id);form(p.label,'<p>'+esc(p.spec)+(s.pending?.[id]?' · 기존 '+s.pending[id]+'묶음':'')+'</p>'+field('price','한 묶음 가격 (원)',p.price,999999,true)+field('qty','묶음당 수량 ('+p.unit+')',p.qty,2000,true),o=>change(v=>setPrice(v,id,+o.price,+o.qty)),s.cart[id]?'변경하기':'저장하고 담기')},
  revert:()=>change(v=>{if(id==='bin')delete v.binExample;delete v.custom[id];if(!d.items.find(p=>p.id===id).price)delete v.cart[id]}),
@@ -654,24 +692,6 @@ function showCoverage(){
  picker.onchange=()=>{dialog.querySelector('.compare-ai output').value=picker.value+'개'}
 }
 
-function mealPurchase(ids){
- const goods=products(d,s).filter(p=>ids.includes(p.id))
- const rows=goods.map(p=>{
-  const need=ids.filter(id=>id===p.id).length
-  return '<fieldset><legend>'+esc(p.label)+' · '+need+'명</legend>'+(p.price?money(p.price)+' / '+p.qty+p.unit:field(p.id,'한 묶음 가격 (원)','',999999,true)+field(p.id+'Qty','한 묶음 수량',p.qty,2000,true))+'</fieldset>'
- })
- form('선택한 과자 담기','<p>1인 1개 기준 · 부족한 묶음만 추가</p>'+rows.join(''),v=>{
-  const next=structuredClone(s)
-  for(const p of goods){
-   if(!p.price)setPrice(next,p.id,+v[p.id],+v[p.id+'Qty'])
-   const qty=next.custom[p.id]?.[1]||p.qty
-   next.cart[p.id]=Math.max(next.cart[p.id]||0,Math.ceil(ids.filter(id=>id===p.id).length/qty))
-  }
-  const amount=analyze(d,next).total
-  if(amount>next.budget){dialog.querySelector('[role=alert]').textContent='예산을 '+money(amount-next.budget)+' 초과해요. 바구니에서 예산이나 상품을 조정해 주세요.';return}
-  change(v=>Object.assign(v,next),'선택한 과자를 포함했어요 · '+money(amount))
- },'바구니에 반영')
-}
 async function mealCard(ids,isExample){
  const r=questionCover(d,ids)
  const name=id=>esc(r.options.find(p=>p.id===id).label)
@@ -709,3 +729,27 @@ async function mealCard(ids,isExample){
 
 // Static QR for https://snhkkyn.github.io/hanip/ (ReportLab, version 3-M).
 const receiptQR='<g transform="translate(403 551) scale(3)" shape-rendering="crispEdges"><path fill="#111" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM10 0h1v1h-1zM13 0h1v1h-1zM16 0h1v1h-1zM17 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM14 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM18 1h1v1h-1zM19 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM19 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM12 3h1v1h-1zM13 3h1v1h-1zM14 3h1v1h-1zM15 3h1v1h-1zM18 3h1v1h-1zM19 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM17 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM17 5h1v1h-1zM19 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM16 7h1v1h-1zM17 7h1v1h-1zM18 7h1v1h-1zM19 7h1v1h-1zM20 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM15 8h1v1h-1zM17 8h1v1h-1zM24 8h1v1h-1zM27 8h1v1h-1zM0 9h1v1h-1zM5 9h1v1h-1zM8 9h1v1h-1zM11 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM20 9h1v1h-1zM21 9h1v1h-1zM22 9h1v1h-1zM25 9h1v1h-1zM28 9h1v1h-1zM0 10h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1zM13 10h1v1h-1zM17 10h1v1h-1zM20 10h1v1h-1zM23 10h1v1h-1zM26 10h1v1h-1zM27 10h1v1h-1zM28 10h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM12 11h1v1h-1zM15 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM22 11h1v1h-1zM23 11h1v1h-1zM24 11h1v1h-1zM27 11h1v1h-1zM0 12h1v1h-1zM2 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM10 12h1v1h-1zM12 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM18 12h1v1h-1zM19 12h1v1h-1zM20 12h1v1h-1zM21 12h1v1h-1zM22 12h1v1h-1zM25 12h1v1h-1zM27 12h1v1h-1zM28 12h1v1h-1zM1 13h1v1h-1zM2 13h1v1h-1zM8 13h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM13 13h1v1h-1zM15 13h1v1h-1zM16 13h1v1h-1zM20 13h1v1h-1zM22 13h1v1h-1zM25 13h1v1h-1zM28 13h1v1h-1zM0 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM10 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM20 14h1v1h-1zM24 14h1v1h-1zM25 14h1v1h-1zM27 14h1v1h-1zM28 14h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1zM4 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM20 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM25 15h1v1h-1zM27 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM21 16h1v1h-1zM22 16h1v1h-1zM25 16h1v1h-1zM27 16h1v1h-1zM28 16h1v1h-1zM1 17h1v1h-1zM2 17h1v1h-1zM4 17h1v1h-1zM5 17h1v1h-1zM9 17h1v1h-1zM14 17h1v1h-1zM15 17h1v1h-1zM20 17h1v1h-1zM21 17h1v1h-1zM22 17h1v1h-1zM25 17h1v1h-1zM26 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM3 18h1v1h-1zM6 18h1v1h-1zM8 18h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM11 18h1v1h-1zM12 18h1v1h-1zM13 18h1v1h-1zM18 18h1v1h-1zM21 18h1v1h-1zM27 18h1v1h-1zM28 18h1v1h-1zM1 19h1v1h-1zM2 19h1v1h-1zM3 19h1v1h-1zM4 19h1v1h-1zM7 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM16 19h1v1h-1zM17 19h1v1h-1zM19 19h1v1h-1zM21 19h1v1h-1zM22 19h1v1h-1zM24 19h1v1h-1zM25 19h1v1h-1zM27 19h1v1h-1zM0 20h1v1h-1zM3 20h1v1h-1zM6 20h1v1h-1zM7 20h1v1h-1zM12 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM17 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM26 21h1v1h-1zM27 21h1v1h-1zM28 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM10 22h1v1h-1zM11 22h1v1h-1zM14 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM25 22h1v1h-1zM27 22h1v1h-1zM28 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM14 23h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM18 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM25 23h1v1h-1zM27 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM14 24h1v1h-1zM17 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM10 25h1v1h-1zM11 25h1v1h-1zM13 25h1v1h-1zM14 25h1v1h-1zM16 25h1v1h-1zM20 25h1v1h-1zM21 25h1v1h-1zM23 25h1v1h-1zM24 25h1v1h-1zM26 25h1v1h-1zM27 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM8 26h1v1h-1zM10 26h1v1h-1zM14 26h1v1h-1zM17 26h1v1h-1zM19 26h1v1h-1zM20 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM25 26h1v1h-1zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM10 27h1v1h-1zM11 27h1v1h-1zM12 27h1v1h-1zM15 27h1v1h-1zM17 27h1v1h-1zM19 27h1v1h-1zM20 27h1v1h-1zM22 27h1v1h-1zM24 27h1v1h-1zM27 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM10 28h1v1h-1zM11 28h1v1h-1zM15 28h1v1h-1zM16 28h1v1h-1zM17 28h1v1h-1zM19 28h1v1h-1zM20 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1zM27 28h1v1h-1zM28 28h1v1h-1z"/></g>'
+
+main.addEventListener('change',e=>{
+ const field=e.target.closest('input[data-field]')
+ if(!field)return
+ const id=field.dataset.product,line=field.closest('.order-line')
+ const price=line.querySelector('[data-field=price]'),qty=line.querySelector('[data-field=pack]')
+ const p=product(d,s,id)
+ if(!/^\d{1,4}$/.test(qty.value)||+qty.value<1||+qty.value>2000){
+  qty.value=p.qty;toast('수량은 1~2,000 사이로 입력하세요.');return
+ }
+ if(!price.value&&!p.price){if(field===qty)price.focus();return}
+ if(!/^\d{1,6}$/.test(price.value)||+price.value<1){
+  price.value=p.price||'';toast('가격은 1~999,999원 사이로 입력하세요.');return
+ }
+ change(v=>{
+  const count=v.cart[id]||v.pending?.[id]||1
+  setPrice(v,id,+price.value,+qty.value)
+  v.cart[id]=count
+  fillSnacks(d,v)
+ },'',true)
+})
+main.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.matches('input[data-field]'))e.target.blur()
+})

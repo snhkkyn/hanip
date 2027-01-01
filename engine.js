@@ -48,6 +48,8 @@ export function valid(s,d){
  Array.isArray(s.people)&&int(s.people.length,1,8)&&s.people.every(p=>Array.isArray(p)&&name(p[0],10)&&int(p[1],0,d.topics.length-1)&&int(p[2],0,7)&&
  (p[3]===undefined||Array.isArray(p[3])&&p[3].length<=4&&p[3].every(j=>int(j,0,d.topics.length-1)))&&
  new Set(picks(p).map(j=>d.topics[j].group)).size===picks(p).length)&&
+ (s.picksBySeat===undefined||(Array.isArray(s.picksBySeat)&&s.picksBySeat.length===s.people.length&&s.picksBySeat.every(id=>id===null||has(id))))&&
+ (s.autoPacks===undefined||(s.autoPacks&&Object.getPrototypeOf(s.autoPacks)===Object.prototype&&Object.entries(s.autoPacks).every(([k,n])=>has(k)&&int(n,1,20))))&&
  [s.custom,s.cart,s.pending??{}].every(x=>x&&Object.getPrototypeOf(x)===Object.prototype)&&
  Object.entries(s.pending??{}).every(([k,n])=>has(k)&&int(n,1,20)&&!s.cart[k]&&!s.custom[k]&&!d.items.find(x=>x.id===k).price)&&
  Object.entries(s.custom).every(([k,v])=>has(k)&&Array.isArray(v)&&int(v[0],1,999999)&&int(v[1],1,2000))&&
@@ -227,9 +229,10 @@ export function split(d,s){
  const list=s.people.map(([name])=>({name,cost:0,units:{}}))
  const extra=[]
  for(const [j,p] of a.goods.entries()){
-  const interested=list.map((_,i)=>i).filter(i=>a.weights[i][j]>0)
+  const picked=list.map((_,i)=>i).filter(i=>s.picksBySeat?.[i]===p.id)
+  const interested=picked.length?picked:list.map((_,i)=>i).filter(i=>a.weights[i][j]>0)
   if(!interested.length){extra.push(p); continue}
-  const order=[...a.owners[j],...interested.filter(i=>!a.owners[j].includes(i))]
+  const order=picked.length?picked:[...a.owners[j],...interested.filter(i=>!a.owners[j].includes(i))]
   let prev=0
   for(let k=0;k<a.units[j];k++){
    const dst=list[order[k%order.length]]
@@ -463,4 +466,27 @@ export function questionCover(d,choices){
  }
  const count=m=>choices.filter((_,i)=>m&(1<<i)).length
  return {base,options,topics,first:mask(base),all,path:paths.get(all),before:count(mask(base)),after:count(all)}
+}
+
+// Track only the packs supplied by the table. Manual purchases survive a change of mind.
+export function snackDemand(d,s){
+ return products(d,s).map(p=>{
+  const people=(s.picksBySeat||[]).filter(id=>id===p.id).length
+  const need=Math.ceil(people/p.qty)
+  const packs=s.cart[p.id]||s.pending?.[p.id]||0
+  return {...p,need,packs,people}
+ }).filter(p=>p.need||p.packs)
+}
+export function fillSnacks(d,s){
+ const prev=s.autoPacks||{},auto={}
+ s.pending??={}
+ for(const p of snackDemand(d,s)){
+  const manual=Math.max(0,p.packs-(prev[p.id]||0))
+  const packs=Math.max(manual,p.need)
+  delete s.cart[p.id];delete s.pending[p.id]
+  if(packs)(p.price?s.cart:s.pending)[p.id]=packs
+  if(packs> manual)auto[p.id]=packs-manual
+ }
+ s.autoPacks=auto
+ return s
 }
