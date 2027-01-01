@@ -12,7 +12,7 @@
 
 <img src="examples/meal-demo.gif" width="220" alt="320px에서 과자를 선택하고 빈 접시를 채운 뒤 결과 카드를 여는 과정"> <img src="examples/mealDesktop.png" width="530" alt="1440px PC의 최소 질문 조합 결과">
 
-모바일 320×640, 360×800, 375×812, 390×844, 430×932와 태블릿 768×1024, PC 1440×900에서 1~8명 선택·첫 질문·최소 조합 화면을 확인했습니다. 긴 이름은 접시에서 줄여 표시하고 캐릭터를 누르면 전체 이름을 확인할 수 있습니다. 영수증 QR은 ReportLab으로 만든 고정 주소(https://snhkkyn.github.io/hanip/)이며 이름과 선택 내역이 포함되지 않습니다.
+모바일 320×640, 360×800, 375×812, 390×844, 430×932와 태블릿 768×1024, PC 1440×900에서 1~8명 선택·첫 질문·최소 조합 화면을 확인했습니다. 긴 이름은 접시에서 줄여 표시하고 캐릭터를 누르면 전체 이름을 확인할 수 있습니다. 영수증의 QR 코드를 스캔하면 [한입만 홈페이지](https://snhkkyn.github.io/hanip/)가 열립니다. ReportLab으로 만든 QR 코드에는 이름과 선택 내역이 포함되지 않습니다.
 
 [320px 선택](examples/mealStart.png) · [첫 질문](examples/mealMiss.png) · [최소 조합](examples/mealResult.png) · [공유 카드](examples/mealCard.png) · [PC 결과](examples/mealDesktop.png)
 
