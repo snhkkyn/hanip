@@ -1,6 +1,6 @@
-import {questionShift,candidates,questionCover,snackDemand,fillSnacks} from './engine.js?v=8470e35843d6'
-import {basketPuzzle,lab,coverage,analyze,split,products,solutions,missingPrices,fortnight,match} from './engine.js?v=8470e35843d6'
-import {icon,art,crumb,avatar,picnic} from './art.js?v=8470e35843d6'
+import {plateTest,questionShift,candidates,questionCover,snackDemand,fillSnacks} from './engine.js?v=341c6b5c1a19'
+import {basketPuzzle,lab,coverage,analyze,split,products,solutions,missingPrices,fortnight,match} from './engine.js?v=341c6b5c1a19'
+import {icon,art,crumb,avatar,picnic} from './art.js?v=341c6b5c1a19'
 export const esc=x=>String(x).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))
 export const money=x=>x.toLocaleString('ko-KR')+'원'
 export function settlement(d,s){
@@ -37,7 +37,7 @@ export const btn=(a,label,cl='',alt='')=>`<button type="button" data-do="${a}" c
 export const categories={'products-food-snacks':'과자','products-food-coffee':'커피','products-food-energy-drinks':'음료','products-food-water':'생수','products-food-instant':'라면'}
 export const product=(d,s,id)=>products(d,s).find(x=>x.id===id)
 export function header(home=true){
- return `<header><nav><a class="brand" href="/">${crumb()}한입만</a>${home?btn('help',icon('info'),'round','사용 방법과 초기화')+btn('library','내 팀','library')+btn('share',icon('share')+'공유','share'):'<a href="/">간식 바구니로 돌아가기</a>'}</nav></header>`
+ return `<header><nav><a class="brand" href="/">${crumb()}한입만</a>${home?btn('help',icon('info'),'round','사용 방법과 초기화')+btn('library','내 팀','library')+btn('share',icon('share')+'공유','share'):'<a href="/">간식 주문표로 돌아가기</a>'}</nav></header>`
 }
 export function foot(d){
  return `<footer><div>${credit} · 질문별 측정 주차 표기</div><div>가격 출처: 한국소비자원 참가격 · ${d.priceDate} 조사 · 판매가격 단순 평균</div><a href="/guide">상품별 근거 보기 →</a></footer>`
@@ -52,7 +52,7 @@ export function previousGame(d,s){
  return '<section class="friday" aria-label="간식 주문 전 체험"><div class="friday-copy"><div class="friday-tag">매주 금요일 · 사무실 간식 담당자의 주문 전 점검</div>'+
  '<h1>간식은 그대로인데<br>누가 빈손이 될까요?</h1><p>네 접시를 채운 예시에서 AI 한 곳의 답을<br>빼고, 빠진 간식을 되찾아 보세요.</p></div>'+
  '<div class="tray"><div class="tray-label">네 명 모두 챙긴 예시 <b>'+money(p.start.total)+'</b></div><div class="seats">'+seats+'</div>'+
- btn('shakeNow','바구니 흔들기','shake-now')+btn('openCart','내 팀 간식 고르기 →','skip-game')+'</div>'+
+ btn('shakeNow','AI 제외 실험','shake-now')+btn('openCart','내 팀 간식 고르기 →','skip-game')+'</div>'+
  '<div class="friday-foot">'+btn('coverage','간식 '+d.items.length+'종을 다 사도 '+c.total+'개 중 '+c.safe+'개만 남는 이유','see-all')+
  '<small>'+credit+' · '+esc(d.week)+' 측정</small></div></section>'
 }
@@ -72,15 +72,15 @@ export function view(d,s,undo=false,start=false,phase='choose'){
  const pending=Object.entries(s.pending||{})
  const priceNames=[...new Set(unpriced.flatMap(r=>r.items.map(p=>p.label)))].join('·')
  const desc=ok?(a.wishes?'희망도 '+a.wishes+'개 더 담았어요.':'지금 바로 나누고 정산할 수 있어요.'):best?how+'  ·  '+a.count+'명 → '+best.count+'명  ·  '+money(a.total)+' → '+money(best.total):priceNames?priceNames+' 가격과 수량을 입력하면 비교할 수 있어요.':'예산 안에 맞는 조합을 찾지 못했어요.'
- return (start?onePage(d,s,undo,phase):"")+`<section class="intro"><div><h1>${btn('title','<span>'+esc(s.title)+'</span>'+icon('pen'),'rename','바구니 이름 수정')}</h1><p>${btn('table','간식 테이블 →','taste-link')}</p></div>${btn('budget','<span>예산</span><b>'+money(s.budget)+'</b>'+icon('pen'),'budget','예산 변경')}</section>
-<div class="picnic-home"><div class="team-summary"> <section class="panel members"><div class="head"><h2>${icon('people')}우리 팀 <small>${a.count}/${s.people.length}</small></h2>${s.people.length<8?btn('new',icon('plus')+'팀원 추가','pale'):''}</div><div class="gang">${s.people.map(([name,j,n],k)=>btn("person:"+k,picnic(n,a.assigned[k])+"<b>"+esc(name)+"</b><small>"+(a.assigned[k]?icon("check")+"<span>"+esc(product(d,s,a.assigned[k]).label)+"</span>":"미반영")+"</small>",a.assigned[k]?"fed":"hungry",esc(name)+" 취향 편집")).join("")}</div> <section id="result" class="result ${ok&&a.wishes?'celebrate':''}" aria-live="polite"><div><h2>${title}</h2>${ok||!best?'<p>'+desc+'</p>':''}</div>${ok&&best?btn('solve','희망 '+(best.wishes-a.wishes)+'개 더 담기','extra-cta'):''}${btn(ok?'split':best?'solve':'gaps',(ok?'정산하기':best?'바구니 고치기':priceNames?'가격 입력':'이유 보기')+icon('arrow'),'primary')}</section><div class="trace">${credit} <span>${d.week}</span></div>${fortnight(d,s).past?btn('lab','바구니 흔들기','quick-lab'):''}<details class="team-proof"><summary>취향 근거</summary><div class="rows">${s.people.map(([name,t,n],k)=>`<div class="member-row"><button type="button" class="member" data-do="person:${k}" aria-label="${esc(name)} 이름과 취향 수정"><span class="edit">${picnic(n,a.assigned[k])}<span><b>${esc(name)} ${icon('pen')}</b><small>${d.topics[t].label}${d.topics[t].pending?'':'<time>'+(d.topics[t].archive||d.week)+'</time>'}</small>${s.people[k][3]?.length?'<small class="wish-score">희망 '+a.slots.filter(x=>x.person===k&&!x.must&&x.id).length+'/'+s.people[k][3].length+'</small>':''}</span></span><span class="status ${a.assigned[k]?'':'bad'}">${a.assigned[k]?icon('check')+product(d,s,a.assigned[k]).label:'미반영'}</span></button>${questionLink(d.topics[t],d.week,name)}</div>`).join('')}</div></details></section></div>
+ return (start?onePage(d,s,undo,phase):"")+`<section class="intro"><div><h1>${btn('title','<span>'+esc(s.title)+'</span>'+icon('pen'),'rename','주문표 이름 수정')}</h1><p>${btn('table','간식 테이블 →','taste-link')}</p></div>${btn('budget','<span>예산</span><b>'+money(s.budget)+'</b>'+icon('pen'),'budget','예산 변경')}</section>
+<div class="picnic-home"><div class="team-summary"> <section class="panel members"><div class="head"><h2>${icon('people')}우리 팀 <small>${a.count}/${s.people.length}</small></h2>${s.people.length<8?btn('new',icon('plus')+'팀원 추가','pale'):''}</div><div class="gang">${s.people.map(([name,j,n],k)=>btn("person:"+k,picnic(n,a.assigned[k])+"<b>"+esc(name)+"</b><small>"+(a.assigned[k]?icon("check")+"<span>"+esc(product(d,s,a.assigned[k]).label)+"</span>":"미반영")+"</small>",a.assigned[k]?"fed":"hungry",esc(name)+" 취향 편집")).join("")}</div> <section id="result" class="result ${ok&&a.wishes?'celebrate':''}" aria-live="polite"><div><h2>${title}</h2>${ok||!best?'<p>'+desc+'</p>':''}</div>${ok&&best?btn('solve','희망 '+(best.wishes-a.wishes)+'개 더 담기','extra-cta'):''}${btn(ok?'split':best?'solve':'gaps',(ok?'정산하기':best?'조합 바꾸기':priceNames?'가격 입력':'이유 보기')+icon('arrow'),'primary')}</section><div class="trace">${credit} <span>${d.week}</span></div>${fortnight(d,s).past?btn('lab','AI 제외 실험','quick-lab'):''}<details class="team-proof"><summary>취향 근거</summary><div class="rows">${s.people.map(([name,t,n],k)=>`<div class="member-row"><button type="button" class="member" data-do="person:${k}" aria-label="${esc(name)} 이름과 취향 수정"><span class="edit">${picnic(n,a.assigned[k])}<span><b>${esc(name)} ${icon('pen')}</b><small>${d.topics[t].label}${d.topics[t].pending?'':'<time>'+(d.topics[t].archive||d.week)+'</time>'}</small>${s.people[k][3]?.length?'<small class="wish-score">희망 '+a.slots.filter(x=>x.person===k&&!x.must&&x.id).length+'/'+s.people[k][3].length+'</small>':''}</span></span><span class="status ${a.assigned[k]?'':'bad'}">${a.assigned[k]?icon('check')+product(d,s,a.assigned[k]).label:'미반영'}</span></button>${questionLink(d.topics[t],d.week,name)}</div>`).join('')}</div></details></section></div>
 <section class="panel cart"><div class="head"><h2>${icon('cart')}담은 간식 <small>${a.goods.length}</small></h2>${btn('catalog',icon('plus')+'간식','pale')}</div>
  ${pending.length?'<div class="note">가격 입력 전까지 합계에서 제외돼요.'+pending.map(([id,n])=>btn('price:'+id,product(d,s,id).label+' '+n+'묶음 가격 입력','pale')+btn('dismiss:'+id,'×','round',product(d,s,id).label+' 입력 대기 취소')).join('')+'</div>':''}
  <div class="shelf">${a.goods.length?a.goods.map(p=>card(p,s.cart[p.id],s.binExample&&p.id==='bin')).join(''):btn('catalog',icon('plus')+'첫 상품을 담아 보세요','empty')}</div>
  <div class="total"><div>합계 <strong>${money(a.total)}</strong>${a.total?btn("prices","가격 수정","price-edit"):""}</div><span class="${over?'bad':''}">${money(Math.abs(s.budget-a.total))} ${over?'초과':'남음'}</span></div></section>
 </div>${weekLead(d,s)}
 
- <button type="button" class="menu-more" data-do="more">정산 · 더보기</button><div class="under">${btn('basis',icon('info')+'반영 기준','quiet')}${btn('bookmark','다음 주문을 위해 저장','quiet')}${undo?btn('undo',icon('reset')+'되돌리기','quiet'):''}${!ok&&a.total?btn('split','현재 바구니 정산','quiet'):''}</div>`
+ <button type="button" class="menu-more" data-do="more">정산 · 더보기</button><div class="under">${btn('basis',icon('info')+'반영 기준','quiet')}${btn('bookmark','다음 주문을 위해 저장','quiet')}${undo?btn('undo',icon('reset')+'되돌리기','quiet'):''}${!ok&&a.total?btn('split','현재 주문표 정산','quiet'):''}</div>`
 }
 // Stable topic indices also appear in saved baskets and share links.
 export function selectPreference(topics,current,id,primary=false){
@@ -140,7 +140,7 @@ function weekLead(d,s){
   const f=signal(d,s,r)
   if(r.both){
    title='두 주 모두 '+count+'명 전원 충족'
-   detail='같은 바구니로 두 번 모두 필수 취향을 챙겼어요.'
+   detail='같은 주문표로 두 번 모두 필수 취향을 챙겼어요.'
    action='두 주 배정 확인'
   }else if(f){
    const {name,t,p,changed,common}=f
@@ -155,7 +155,7 @@ function weekLead(d,s){
  }
  const demo=s.binExample&&s.cart.bin?'<small class="demo-notice">빈츠는 예시 가격이에요. '+btn('price:bin','구매가 입력','week-more')+'</small>':''
  const breakdown=r.past&&!r.both?'<div class="week-break">한 주만 '+r.stability.once+'명 · 두 주 모두 미반영 '+r.stability.neither+'명</div>':''
- const buttons=action?'<div class="tools-main">'+btn('lab','바구니 흔들기','lab-open')+btn('fortnight',action,'week-button')+btn('card','결과 카드','week-button')+'</div>':''
+ const buttons=action?'<div class="tools-main">'+btn('lab','AI 제외 실험','lab-open')+btn('fortnight',action,'week-button')+btn('card','결과 카드','week-button')+'</div>':''
  return '<section class="insight">'+buttons+demo+'<details><summary>'+title+'</summary>'+dates+breakdown+'<div class="signal">'+detail+'</div>'+compare+'</details></section>'
 }
 export function receipt(d,s,r,cart){
@@ -171,11 +171,11 @@ export function receipt(d,s,r,cart){
 export function weekPanel(d,s,r){
  const n=s.people.length
  const heading='<p class="week-dates">'+credit+' <span>'+d.previous.week+' → '+d.week+'</span></p>'
- const comparison=rows=>'<table class="stable-table"><caption>필수 취향을 채운 인원 · 총 '+n+'명</caption><thead><tr><th>바구니</th><th>'+shortDate(d.previous.week)+'</th><th>'+shortDate(d.week)+'</th><th>두 주 모두</th></tr></thead><tbody>'+
+ const comparison=rows=>'<table class="stable-table"><caption>필수 취향을 채운 인원 · 총 '+n+'명</caption><thead><tr><th>주문표</th><th>'+shortDate(d.previous.week)+'</th><th>'+shortDate(d.week)+'</th><th>두 주 모두</th></tr></thead><tbody>'+
   rows.map(([label,x])=>'<tr><th scope="row">'+label+'</th><td>'+x.before.count+'명</td><td>'+x.now.count+'명</td><td>'+x.stability.both+'명</td></tr>').join('')+'</tbody></table>'
  const rows=[['현재',r]]
  const inspect='<div class="stability-tools"><button type="button" class="quiet" data-do="pair-card">결과 카드 공유</button></div>'
- const currentProof='<details class="pair-evidence"><summary>현재 바구니 · 누가 두 주 모두 받나요?</summary><p>각 주에 필수 취향을 배정받은 같은 사람을 세요. 받은 상품은 서로 달라도 돼요.</p>'+receipt(d,s,r,false)+'</details>'
+ const currentProof='<details class="pair-evidence"><summary>현재 주문표 · 누가 두 주 모두 받나요?</summary><p>각 주에 필수 취향을 배정받은 같은 사람을 세요. 받은 상품은 서로 달라도 돼요.</p>'+receipt(d,s,r,false)+'</details>'
  if(!r.plan)return heading+comparison(rows)+inspect+'<p>한 주 이상 연결된 상품이 없는 필수 질문이 있어요. 팀원의 취향을 다시 골라 주세요.</p>'+currentProof
  const plan=r.plan
  const list=plan.now.goods.map(p=>'<li>'+art(p.id)+'<span>'+esc(p.label)+' × '+plan.cart[p.id]+'<small>'+p.qty+p.unit+'씩 · '+(p.id==='bin'&&s.binExample?'예시':p.manual?'직접 입력':p.price?'참가격':'가격 미입력')+'</small></span><b>'+(p.price?money(p.price*plan.cart[p.id]):'가격 필요')+'</b></li>').join('')
@@ -205,7 +205,7 @@ export function weekPanel(d,s,r){
   '<h3>'+title+'</h3>'+(unknown?'<div id="pair-prices"></div>':'')+'<ul class="pack-list">'+list+'</ul>'+
   '<div class="compare-total">'+(unknown?'입력 전 소계':'합계')+' <b>'+money(plan.total)+'</b></div>'+
   (s.binExample&&plan.cart.bin?'<p class="reward">빈츠 4,200원은 체험용 예시이며 실제 조사 가격이 아니에요.</p>':'')+
-  (r.status==='ready'?'<p class="pair-policy">'+(equal?'지금 바구니가 최소 금액이에요.':'필수 기준으로 바구니 전체를 바꿔요.')+' 이번 주 희망은 '+plan.now.wishes+'개 반영돼요.</p>':'')+
+  (r.status==='ready'?'<p class="pair-policy">'+(equal?'지금 주문표가 최소 금액이에요.':'필수 기준으로 주문표 전체를 바꿔요.')+' 이번 주 희망은 '+plan.now.wishes+'개 반영돼요.</p>':'')+
   cta+(unknown?'':'<div id="pair-prices"></div>')+
   currentProof+(equal?'':'<details class="pair-evidence"><summary>두 주에 누가 무엇을 받나요?</summary><p>두 주에 같은 묶음을 각각 한 번씩 나눠 본 결과예요. 각 주의 답변에 따라 같은 사람이 다른 상품을 받을 수 있어요.</p>'+receipt(d,s,r,true)+'</details>')+
   '<p class="pair-policy">두 주의 필수 질문에 언급된 상품만 연결합니다. 판매 규격과 가격은 두 주에 동일하게 적용해요. 언급은 구매 권유이나 품질 보증이 아니에요.</p>'
@@ -247,7 +247,7 @@ export function welcome(d,s,id='',index=0){
  }).find(p=>left>p.x&&right<p.y&&p.y>p.x)
  const takeaway=reversal?reversal.label+' 언급은 반대로 '+reversal.x+'곳 → '+reversal.y+'곳.':shared.length===1?'두 질문에 모두 나온 곳은 '+(serviceNames[shared[0].m]||shared[0].m)+'뿐이에요.':rows.filter(r=>r.left!==r.right).length+'곳의 언급 여부가 달라요.'
  const mark=yes=>yes?'<b>언급</b>':'<span>없음</span>'
- const game=(basketPuzzle(d,s,lab(d,s))&&coverage(d))?btn('oldGame','바구니 흔들기','taste-link'):''
+ const game=(basketPuzzle(d,s,lab(d,s))&&coverage(d))?btn('oldGame','AI 제외 실험','taste-link'):''
  const body=pick?
  `<div class="bite-title">${art(id)}<div>${btn('taste',esc(pick.label)+' · 다시 고르기','taste-link')}
  <h1>${left===right?'두 질문 모두 '+left+'곳':left+'곳에서 '+right+'곳으로'} </h1></div></div>
@@ -260,7 +260,7 @@ export function welcome(d,s,id='',index=0){
  `<div class="bite-title">${picnic(s.people[0][2],null)}<div><small>금요일 · 다음 주 간식을 주문하는 총무님</small><h1>내가 고른 과자,<br>AI도 골랐을까?</h1></div></div>
  <p>과자를 고르면 질문별 차이가 보여요.</p>
  <div class="bite-grid">${options.map(p=>btn('chooseSnack:'+p.id,art(p.id)+esc(p.label))).join('')}</div>`
- return '<section class="friday bite"><div class="bite-paper">'+body+'<div class="bite-nav">'+game+btn('openCart','팀 바구니 열기 →','taste-link')+'</div><small>'+credit+' · '+esc(d.week)+' 측정</small></div></section>'
+ return '<section class="friday bite"><div class="bite-paper">'+body+'<div class="bite-nav">'+game+btn('openCart','팀 주문표 열기 →','taste-link')+'</div><small>'+credit+' · '+esc(d.week)+' 측정</small></div></section>'
 }
 
 export function snackWeek(d,id){
@@ -279,17 +279,40 @@ export function snackWeek(d,id){
  return lines.sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff)).map(x=>x.html).join('')||'같은 질문의 비교 자료가 없어요.'
 }
 
-function tableSeats(d,s,choices,r,shift){
+function probePanel(d,s,report,link){
+ const x=report.focus
+ if(!x)return ''
+ const worst=report.cases[0],lost=worst.lost
+ const label=id=>esc(product(d,s,id).label)
+ const model=m=>esc(serviceNames[m]||m)
+ const row=(p)=>'<div class="proof-row">'+link(x.t)+' · '+label(p.id)+'<br>'+ (x.old?report.week+' <b>'+p.then.length+'곳</b> → ':'')+d.week+' <b>'+p.now.length+'곳</b></div>'
+ const team=(after=false)=>report.common.length?'두 주 전원 언급 '+(after?report.changed.length:report.both.length)+'/'+report.common.length+'회':''
+ const note=team()||(report.known?'두 주 내내 2곳 이상 언급 · '+report.robust+'/'+report.known+'명':'지난주 비교 자료 없음')
+ return '<section class="probe" aria-live="polite">'+
+ '<div class="probe-now"><p>'+(lost.length?model(worst.model)+' 제외 → '+esc(x.name)+(lost.length>1?' 외 '+(lost.length-1)+'명':'')+' 빈 접시':x.now.length?'추가로 비는 접시는 없어요':'처음부터 언급이 없어요')+'</p>'+
+ row(x)+'<small>'+report.cases.length+'곳을 한 곳씩 제외 · '+note+'</small>'+
+ (x.alt?btn('tryAlt',label(x.alt.id)+'로 바꿔 보면?','meal-main'):btn('discover','주문표 확인','meal-main'))+'</div>'+
+ (x.alt?'<div class="probe-alt"><p>'+label(x.alt.id)+(x.old?' · 두 주 모두 한 곳을 빼도 남아요':' · 이번 주 한 곳을 빼도 남아요')+'</p>'+row(x.alt)+(team(true)?'<strong class="team-change">한 곳씩 제외해도 두 주 모두 전원 언급<br>'+report.both.length+' → '+report.changed.length+' / '+report.common.length+'회</strong>':'')+
+ '<small>'+esc(x.name)+' · '+label(x.id)+' → '+label(x.alt.id)+(product(d,s,x.alt.id).price?'':' · 가격 입력 필요')+'</small>'+
+ btn('applyAlt',label(x.alt.id)+' 적용하고 주문 확인','meal-main')+'</div>':'')+
+ '<details><summary>AI별 결과와 질문 원문</summary><p>원래 선택 · '+esc(d.week)+'에 사라진 사람</p>'+report.cases.map(c=>'<div>'+model(c.model)+' 제외 · '+(c.lost.map(r=>esc(r.name)).join(', ')||'추가 누락 없음')+'</div>').join('')+
+ (report.common.length?'<p>두 주 모두 전원 언급 · '+report.week+' / '+d.week+'</p>'+report.common.map(m=>'<div>'+model(m)+' 제외 · '+(report.both.includes(m)?'성공':'미충족')+(x.alt?' → '+label(x.alt.id)+' '+(report.changed.includes(m)?'성공':'미충족'):'')+'</div>').join(''):'<p>두 주 공통 자료가 없어 전체 비교를 생략했어요.</p>')+
+ report.rows.map(r=>'<div>'+esc(r.name)+' · '+label(r.id)+' '+original(r.t,d.week)+' '+r.now.length+'곳'+(r.old?'<br>'+original(r.old,report.week)+' '+r.then.length+'곳':' · 지난주 비교 불가')+'</div>').join('')+'</details>'+
+ (x.alt?btn('discover','그대로 주문표 보기','keep'):'')+'</section>'
+}
+function tableSeats(d,s,choices,r,shift,report){
  const label=id=>d.items.find(p=>p.id===id)?.label||'고르기'
  return s.people.map(([name,,animal],i)=>{
   const hit=!!(r.first&(1<<i)),id=choices[i]
+  const alt=report.focus?.i===i&&report.focus.alt?.id
   const shown=!!id
-  const figure='<span class="figure" aria-hidden="true"><span class="toy pet'+animal+'"></span><span class="china"></span>'+(shown?'<span class="treat">'+art(id)+'</span>':'')+'</span>'
-  return btn('seat:'+i,figure+'<span class="tag"><b>'+esc(name)+'</b> · '+'<span class="seat-topic">'+esc(d.topics[s.people[i][1]].label.replace('운동할 때 마실 음료','운동 음료').replace('에너지·스포츠 음료','스포츠 음료'))+'</span><span class="seat-product">'+esc(id?label(id):'미선택')+'</span></span>','place '+(shift?.lost.some(x=>x.i===i)?'drops ':'')+(!shown?'missed-plate':!hit?'not-first':''),name+' 취향 설정')
+  const figure='<span class="figure" aria-hidden="true"><span class="toy pet'+animal+'"></span><span class="china"></span>'+(shown?'<span class="treat">'+art(id)+'</span>':'')+(alt?'<span class="treat alt-treat">'+art(alt)+'</span>':'')+'</span>'
+  return btn('seat:'+i,figure+'<span class="tag"><b>'+esc(name)+'</b> · '+'<span class="seat-topic">'+esc(d.topics[s.people[i][1]].label.replace('운동할 때 마실 음료','운동 음료').replace('에너지·스포츠 음료','스포츠 음료'))+'</span><span class="seat-product">'+esc(id?label(id):'미선택')+'</span>'+(alt?'<span class="alt-label">'+esc(label(alt))+'</span>':'')+'</span>','place '+(!report.rows.find(x=>x.i===i)?.now.length?'unseen ':'')+(report.cases[0]?.lost.some(x=>x.i===i)?'risk ':'')+(alt?'replaceable ':'')+(shift?.lost.some(x=>x.i===i)?'drops ':'')+(!shown?'missed-plate':!hit?'not-first':''),name+' 취향 설정')
  }).join('')
 }
-export function trialBasket(d,s){
+export function trialBasket(d,s,demo=false){
  const next={...s,cart:{},picksBySeat:s.people.map(([,j])=>candidates(d,j)[0]?.id||null),tableDemo:true}
+ if(demo&&candidates(d,s.people[0]?.[1]).some(p=>p.id==='pie'))next.picksBySeat[0]='pie'
  return fillSnacks(d,next)
 }
 export function onePage(d,s,undo=false,phase='order'){
@@ -303,15 +326,15 @@ export function onePage(d,s,undo=false,phase='order'){
  const missing=items.filter(p=>!p.price),total=items.reduce((v,p)=>v+p.price*p.packs,0)
  const link=t=>'<a target="_blank" rel="noopener" href="https://www.genrank.com/ko-kr/q/'+esc(t.slug)+'">'+esc(t.label)+' ↗</a>'
  const unresolved=ids.length-selected
- const shift=questionShift(d,s)
+ const report=plateTest(d,s),shift=questionShift(d,s)
  const focus=shift&&(shift.lost[0]||shift.rows.find(x=>x.from!==x.to))
  const experiment=shift?'<div class="switch-test" aria-live="polite">'+
- '<p class="before-swap">'+(shift.lost.length?'질문만 바꾸면 누가 빠질까요?':'질문만 바꾸면 몇 곳이 언급할까요?')+'</p>'+
+ '<p class="before-swap">'+(shift.lost.length?'상품은 그대로, 질문만 바꿔 봐요':'질문만 바꾸면 몇 곳이 언급할까요?')+'</p>'+
  '<p class="after-swap">'+(shift.lost.length?esc(focus.name)+'의 '+esc(product(d,s,focus.id).label)+(shift.lost.length>1?' 외 '+(shift.lost.length-1)+'명':'')+' 언급이 사라졌어요':'빠진 사람 없이 언급 수만 변했어요')+'</p>'+
- '<div>'+link(shift.a)+' → '+link(shift.b)+'</div>'+
+ '<div class="metric-links">'+link(shift.a)+' → '+link(shift.b)+' · '+esc(d.week)+'</div>'+
  '<div class="counts">'+esc(product(d,s,focus.id).label)+' · 공통 AI '+shift.n+'곳 중 '+focus.from+'곳<span class="after-swap"> → '+focus.to+'곳</span></div>'+
  btn('swapQuestion',esc(shift.b.label)+' 질문으로 바꾸기','meal-main before-swap')+
- btn('discover','원래 취향으로 주문 확인','meal-main after-swap')+
+ btn('probe','원래 질문에서 AI 한 곳 빼기','meal-main after-swap')+
  btn('restoreQuestion','다시 비교','after-swap retry')+'</div>':''
  const firstMiss=ids.find((id,i)=>id&&!(r.first&(1<<i)))
  const snack=firstMiss?product(d,s,firstMiss).label:''
@@ -331,20 +354,22 @@ export function onePage(d,s,undo=false,phase='order'){
  }
  return `<section class="friday supper direct${shift?' has-comparison':''}" data-phase="${phase}"><div class="meal">
  <div class="story-title">
- <small>${s.tableDemo?'예시 · ':''}사무실 총무의 간식 주문 전</small>
- <h1 tabindex="-1">우리 팀 간식 취향,<br>AI도 다 찾았을까?</h1></div>
- <div class="direct-title"><div><h1 tabindex="-1">우리 팀 간식${s.tableDemo?'<small>예시</small>':''}</h1><span>총무님, 주문 전 팀 취향을 확인하세요</span></div>${btn('new',icon('plus')+'팀원','mini').replace('<button','<button '+(s.people.length===8?'hidden':''))}</div>
- <div class="roundtable" data-size="${ids.length}"><span class="oak" aria-hidden="true"></span>${tableSeats(d,s,ids,r,shift)}</div>
+ <small>${s.tableDemo?'예시 · ':''}금요일 · 다음 주 간식을 주문하는 총무에게</small>
+ <h1 tabindex="-1"><span class="opening">질문 하나 바꾸면<br>누구의 접시가 빌까요?</span><span class="reveal-title">같은 간식, 다른 질문</span><span class="testing">AI 한 곳이 빠져도<br>간식이 남을까요?</span></h1></div>
+ <div class="direct-title"><div><h1 tabindex="-1">간식 주문표${s.tableDemo?'<small>예시</small>':''}</h1><span>내 팀에 저장하고 다음 주에 다시 비교하세요</span></div>${btn('new',icon('plus')+'팀원','mini').replace('<button','<button '+(s.people.length===8?'hidden':''))}</div>
+ <div class="roundtable" data-size="${ids.length}"><span class="oak" aria-hidden="true"></span>${tableSeats(d,s,ids,r,shift,report)}</div>
  <div class="story-actions">
  <div class="start-choices">
+ <div class="first-source">${shift?link(shift.a)+' · '+esc(product(d,s,focus.id).label)+' '+focus.from+'/'+shift.n+'곳 · '+esc(d.week):link(r.base)+' · '+esc(d.week)}</div>
  <div class="seat-count"><p>캐릭터로 취향 설정</p>${ids.length<8?btn('new','＋ 팀원 '+ids.length+'/8','add-seat','팀원 추가'):'<span>8/8명</span>'}</div>
- ${btn(selected?'uncover':'seat:0',selected?'AI 답변 열어보기':'첫 취향 고르기','meal-main')}
+ ${btn(selected?'uncover':'seat:0',selected?(s.tableDemo?'우리 팀 간식 실험 시작':'내 팀으로 다시 실험'):'첫 취향 고르기','meal-main')}
  </div>
+ ${probePanel(d,s,report,link)}
  <div class="first-pass">
  ${experiment||`
  <p>${first.length===1?first[0]+'의 '+esc(snack)+((snack.charCodeAt(snack.length-1)-44032)%28?'이':'가')+' 빠졌어요':first.length?first.length+'명의 간식이 빠졌어요':unresolved?'상품 미선택 '+unresolved+'명':'선택한 간식을 모두 찾았어요!'}</p>
  <div>${link(r.base)} · ${r.before}/${ids.length}명${wishes.length?' · 희망 '+initialWishes+'/'+wishes.length:''}</div>
- ${btn('discover',recovered.length||foundWishes>initialWishes?'다른 답변에서 찾기':'장바구니 확인','meal-main')}`}
+ ${btn(report.focus?'probe':'discover',report.focus?'AI 한 곳씩 빼기':'주문표 확인','meal-main')}`}
  </div>
  ${btn('skipStory','체험 건너뛰기 →','skip-story')}
  <small>${credit} · ${esc(d.week)}</small>
@@ -359,10 +384,10 @@ export function onePage(d,s,undo=false,phase='order'){
  <p>${link(r.base)} · ${first.length?first.join(', ')+' 미언급':'선택 '+selected+'명'}</p>
  ${r.path.map(t=>'<div>'+original(t,d.week)+'<br>'+[...new Set(ids)].filter(id=>id&&match(t,id)).map(id=>esc(product(d,s,id).label)+' '+match(t,id)+'/'+t.models.length+'곳').join(' · ')+'</div>').join('')}
  <p>같은 주 간식 질문 ${r.topics.length}개 중 가장 많은 선택을 포함하는 최소 조합이에요. AI 한 곳 이상이 언급하면 포함해요.</p>
- ${btn('taste','과자 비교','pale')}${btn('lab','바구니 흔들기','pale')}${btn('fortnight','최근 조합','pale')}${btn('week','주간 변화','pale')}${btn('coverage','전체 분석','pale')}${btn('card','두 주 결과 카드','pale')}${selected===ids.length?btn('restartStory','다시 체험','pale')+btn('mealCard','간식 영수증','pale'):''}</details>
+ ${btn('taste','과자 비교','pale')}${btn('lab','AI 제외 실험','pale')}${btn('fortnight','최근 조합','pale')}${btn('week','주간 변화','pale')}${btn('coverage','전체 분석','pale')}${btn('card','두 주 결과 카드','pale')}${selected===ids.length?btn('restartStory','다시 체험','pale')+btn('mealCard','간식 영수증','pale'):''}</details>
   <div class="question-pair">${refs.slice(0,2).map(link).join(' → ')}${refs.length>2?' 외 '+(refs.length-2):''}</div>
  ${wishes.length?'<button class="wish-count" data-do="showWishes">희망 발견 '+initialWishes+' → '+foundWishes+'/'+wishes.length+'건 · 보기</button>':''}
- ${change?'<div class="week-delta">'+esc(change)+'</div>':''}
+ ${change?'<div class="week-delta">'+link(r.base)+' · '+esc(change.replace(r.base.label+' · ',''))+'</div>':''}
  <small class="direct-source">${credit} · ${esc(d.week)}</small></div>
  <div class="order">
  <div class="order-head">${btn('budget','예산 '+money(s.budget)+' '+icon('pen'))}${btn('catalog','+ 상품')}</div>
