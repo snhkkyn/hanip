@@ -1,6 +1,6 @@
 # 한입만
 
-[한입만 사용하기](https://snhkkyn.github.io/hanip/?start=shift) · [기능 시연 (이전 디자인)](https://youtu.be/OfhmbhRnPko) · [모바일 시연 GIF](https://raw.githubusercontent.com/snhkkyn/hanip/main/examples/meal-demo.gif) · [상품별 근거 보기](https://snhkkyn.github.io/hanip/guide/)
+[한입만 사용하기](https://snhkkyn.github.io/hanip/?start=shift) · [시연 영상 · 질문만 바꾸면 누구의 접시가 빌까요?](https://youtu.be/v5bNfEd402g) · [모바일 시연 GIF](https://raw.githubusercontent.com/snhkkyn/hanip/main/examples/meal-demo.gif) · [상품별 근거 보기](https://snhkkyn.github.io/hanip/guide/)
 
 **같은 팀, 같은 간식인데 질문만 바꾸면 누구의 접시가 빌까요?**
 
