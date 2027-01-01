@@ -557,3 +557,24 @@ export function plateTest(d,s){
  return {cases,rows,focus,robust,known:rows.filter(x=>x.old).length,week:previous?.week,
   common,both:survivors(false),changed:focus?.alt?survivors(true):[]}
 }
+
+// A round only removes evidence. It never mutates the saved team or quantities.
+export function survival(d,s,removed=[],flip=false){
+ const {rows}=plateTest(d,s)
+ const shift=questionShift(d,s)
+ const models=[...new Set(rows.flatMap(r=>r.t.models))]
+ const order=[...new Set(removed)].filter(m=>models.includes(m))
+ const left=models.filter(m=>!order.includes(m))
+ const seats=rows.map(r=>{
+  const t=flip&&shift?.a===r.t?shift.b:r.t
+  const sources=t.models.filter((m,k)=>r.t.models.includes(m)&&t.hits[r.id]?.includes(k))
+  const live=sources.filter(m=>left.includes(m))
+  const out=sources.length?(live.length?null:Math.max(...sources.map(m=>order.indexOf(m)))+1):0
+  return {...r,t,sources,live,out}
+ })
+ const first=Math.min(...seats.filter(r=>r.out>0).map(r=>r.out))
+ const last=Math.max(0,...seats.filter(r=>r.live.length).map(r=>r.live.length))
+ const ranking=models.map(m=>({m,n:seats.filter(r=>r.sources.includes(m)).length})).sort((a,b)=>b.n-a.n)
+ return {models,order,left,seats,shift,first:seats.filter(r=>r.out===first),alive:seats.filter(r=>r.live.length),
+  minimum:new Set(seats.flatMap(r=>r.sources)).size,best:ranking.filter(r=>r.n===ranking[0].n&&r.n),last}
+}

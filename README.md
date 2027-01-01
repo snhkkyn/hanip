@@ -1,8 +1,21 @@
-# 한입만 · 우리 팀 간식 실험
+# 한입만 · AI 간식 생존 실험
 
-[바로 체험하기](https://snhkkyn.github.io/hanip/?start=plate) · [모바일 시연 GIF](examples/meal-demo.gif) · [상품별 근거](https://snhkkyn.github.io/hanip/guide/)
+[바로 체험하기](https://snhkkyn.github.io/hanip/?start=survival) · [모바일 시연 GIF](examples/meal-demo.gif) · [상품별 근거](https://snhkkyn.github.io/hanip/guide/)
 
-금요일에 다음 주 간식을 주문하는 총무가 **질문을 바꿀 때와 AI 한 곳을 뺄 때 누구의 접시가 비는지** 비교합니다. 같은 네 사람인데 첫 실험에서는 준호, 두 번째에서는 민지의 상품이 사라집니다. 빈 접시는 해당 AI 답변에 상품이 나타나지 않았다는 뜻입니다. 개인의 선호나 제품 품질을 평가하지 않습니다.
+**AI 답변을 하나씩 빼면 누구의 접시가 먼저 빌까요?** 금요일 간식을 주문하기 전, 팀원들이 첫 빈 접시를 예측하고 제외할 AI를 직접 고릅니다. 개인별 질문에 남은 서비스 중 한 곳이라도 선택한 상품을 언급하면 접시가 유지됩니다. 언급은 선호나 품질을 뜻하지 않습니다.
+
+| 첫 빈 접시 예측 | AI 한 곳씩 제외 | 질문만 바꿔 다시 판정 |
+| :---: | :---: | :---: |
+| <img src="examples/predict375.png" width="220" alt="캐릭터를 눌러 예측"> | <img src="examples/gone375.png" width="220" alt="초코파이가 빠진 민지의 접시"> | <img src="examples/flipped375.png" width="220" alt="질문 변경 후 지우만 남은 결과"> |
+
+## 4인 예시 따라 하기
+
+1. **빈 접시 예측하기**를 누르고 민지를 고릅니다. 저장한 팀이 있으면 비공개 창에서 기본 예시를 볼 수 있습니다.
+2. ChatGPT → Gemini → 구글 AI 개요 → Claude → 네이버 AI탭 순으로 제외하세요. 2026-12-27 [사무실 간식](https://www.genrank.com/ko-kr/q/food-snacks-best-office-snack)에서 초코파이를 언급한 서비스는 ChatGPT뿐이라 민지의 접시가 먼저 빕니다. 캐릭터를 누르면 해당 질문과 남은 근거가 열립니다.
+3. 네이버 AI 브리핑만 남으면 준호와 지우가 남습니다. **자취생 간편식으로 다시 판정**을 누르면 같은 순서에서 지우만 남습니다. 준호의 신라면은 [맛있는 라면](https://www.genrank.com/ko-kr/q/instant-noodles-ready-meals-ko)에서 6곳, [자취생 간편식](https://www.genrank.com/ko-kr/q/food-instant-transactional-solo-meal)에서 0곳이 언급했습니다.
+4. **결과 공유**로 이름과 가격을 뺀 결과를 복사하세요. **다시 예측**으로 Claude → 구글 AI 개요 → 네이버 AI 브리핑 순서부터 제외하면 이번에는 지우가 먼저 빈손이 됩니다. **주문·정산**은 선택 사항입니다.
+
+[생존 판정 코드](public/engine.js)에서 각 상품을 언급한 서비스 중 마지막 하나가 제외된 단계를 계산합니다. 동률은 함께 표시하고 처음부터 언급이 없는 상품은 예측 판정에서 제외합니다. 모든 접시를 비우려면 각자 상품을 언급한 서비스의 합집합 전체를 제외해야 합니다. 한 곳만 남길 때의 최대 인원은 각 서비스가 몇 명의 선택을 포함하는지 세어 계산합니다. 결과의 **순서와 근거 · 지난주 비교**에서 지난주에만 등장한 상품과 자료가 없는 경우를 구분합니다.
 
 ## GenRank.com API 호출과 실행
 
@@ -12,13 +25,13 @@
 - `GET https://www.genrank.com/api/v2/questions/results?language=ko&slugs=food-snacks-best-office-snack,instant-noodles-ready-meals-ko` — [질문별 모델 응답 조회](refresh.mjs#L53). 여기서는 두 질문을 예로 들었습니다. 실제 갱신은 현재 질문 목록의 슬러그를 조합합니다.
 - [API 기본 주소와 호출 코드](refresh.mjs#L77) → [모델별 상품명 대조](evidence.mjs) → [저장 데이터](data.json) → [questionShift와 plateTest 계산](public/engine.js) → [화면과 원문 링크](public/view.js)
 
-## 두 번의 빈 접시
+## 추가 실험 · 두 번의 빈 접시
 
 | 질문을 바꾼 뒤 | AI 한 곳을 뺀 뒤 | 민지의 상품만 바꾼 뒤 |
 | :---: | :---: | :---: |
 | <img src="examples/miss375.png" width="230" alt="자취생 간편식 질문에서 준호의 신라면이 빠진 화면"> | <img src="examples/probe375.png" width="230" alt="ChatGPT 제외 시 민지의 초코파이가 사라진 화면"> | <img src="examples/alternative375.png" width="230" alt="빈츠로 교체한 경우 두 주 모두 전원 언급이 0회에서 6회로 달라진 화면"> |
 
-1. 새 방문자는 **우리 팀 간식 실험 시작**을 누릅니다. 저장한 팀이 있다면 비공개 창에서 기본 4인 예시를 확인할 수 있습니다.
+1. 새 방문자는 **질문 비교 실험**을 누릅니다. 저장한 팀이 있다면 비공개 창에서 기본 4인 예시를 확인할 수 있습니다.
 2. **자취생 간편식 질문으로 바꾸기**를 누릅니다. 2026-12-27 [맛있는 라면](https://www.genrank.com/ko-kr/q/instant-noodles-ready-meals-ko)에서 신라면을 언급한 공통 AI는 6곳, [자취생 간편식](https://www.genrank.com/ko-kr/q/food-instant-transactional-solo-meal)에서는 0곳입니다.
 3. **원래 질문에서 AI 한 곳 빼기**를 누릅니다. 같은 날 [사무실 간식](https://www.genrank.com/ko-kr/q/food-snacks-best-office-snack)에서 초코파이를 언급한 곳은 ChatGPT뿐입니다. 이 응답을 빼면 민지의 접시가 빕니다.
 4. **빈츠로 바꿔 보면?**을 누릅니다. **AI별 결과와 질문 원문**에서 서비스별 제외 결과와 두 주의 근거를 확인합니다. 여기까지는 원래 주문이 바뀌지 않습니다.
@@ -41,7 +54,7 @@
 
 - **팀원과 취향** — 1~8명이 사용할 수 있습니다. 캐릭터를 누르면 이름과 캐릭터를 바꾸고 과자·커피·음료·생수·라면에서 종류별로 하나씩 고를 수 있습니다. 별표로 필수 취향 하나를 지정하면 나머지는 희망으로 남습니다.
 - **상품 선택** — 직접 설정할 때 필수 질문에서 가장 많은 서비스가 언급한 상품이 기본으로 선택됩니다. 상품을 직접 바꿀 수도 있습니다. 희망 상품은 따로 보여 주며 자동으로 주문표에 담지 않습니다.
-- **바로 주문** — **체험 건너뛰기**로 주문표를 엽니다. 예산, 묶음당 수량과 가격, 구매 수량을 조정합니다. 가격이 비어 있을 때는 입력된 상품의 부분합만 표시합니다.
+- **바로 주문** — **주문·정산 바로가기**로 주문표를 엽니다. 예산, 묶음당 수량과 가격, 구매 수량을 조정합니다. 가격이 비어 있을 때는 입력된 상품의 부분합만 표시합니다.
 - **추가 비교** — **분석 근거**에서 과자 비교, 주간 변화, AI 제외 실험, 최근 조합을 열 수 있습니다. 특정 AI의 답변을 제외하거나 측정 주차를 바꿔도 같은 사람의 취향이 계속 반영되는지 확인합니다.
 
 [취향 설정 화면](examples/pref375.png) · [작은 휴대폰 화면](examples/miss320.png) · [PC 주문 화면](examples/order1280.png)

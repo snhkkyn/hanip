@@ -803,7 +803,7 @@ test('첫 질문에서 빠진 과자와 건너뛰기를 같은 테이블에 표�
  const s=fillSnacks(d,{...initial(),cart:{},picksBySeat:['pie','stick','lotus','bin']})
  const html=onePage(d,s,false,'choose')
  assert.match(html,/data-phase="choose"/)
- assert.match(html,/체험 건너뛰기/)
+ assert.match(html,/주문·정산 바로가기/)
  assert.match(html,/민지의 초코파이 언급이 사라졌어요/)
  assert.match(html,/수아.*미언급/)
  assert.match(html,/class="add-seat"/)
@@ -885,4 +885,25 @@ test('첫 HTML에서 두 실험의 출처와 주차를 결과 근처에 표시�
   assert.match(part,/href="https:\/\/www.genrank.com\/ko-kr\/q\//)
   assert.ok(part.includes(d.week))
  }
+})
+
+import {survival} from './public/engine.js'
+test('AI 생존 실험은 제외 순서, 동률, 바뀐 질문, 최소 제외 수를 구분하고 주문은 유지한다',()=>{
+ const s=trialBasket(d,initial(),true),before=structuredClone(s)
+ const r=survival(d,s),m=r.models
+ const order=[2,1,3,0,4].map(i=>m[i])
+ const f=survival(d,s,order)
+ assert.equal(f.minimum,6)
+ assert.equal(f.best[0].n,3)
+ assert.deepEqual(f.first.map(x=>x.i),[0])
+ assert.deepEqual(f.alive.map(x=>x.i),[1,3])
+ const flip=survival(d,s,order,true)
+ assert.equal(flip.minimum,5)
+ assert.equal(flip.seats[1].out,0)
+ assert.deepEqual(flip.alive.map(x=>x.i),[3])
+ assert.deepEqual(s,before)
+ assert.deepEqual(survival(d,s,[m[0],m[3],m[5]]).first.map(x=>x.i),[3])
+ s.people[1][1]=0;s.picksBySeat[1]='pie'
+ assert.equal(survival(d,s,[m[2],m[2],'unknown']).first.length,2)
+ assert.equal(survival(d,s,[m[2],m[2],'unknown']).order.length,1)
 })
