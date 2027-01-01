@@ -658,6 +658,8 @@ test('배포용 31개 문서에서 원문 직접 연결과 공유 카드 모듈�
  assert.match(home,/두 주 모두 0명 충족/)
  assert.match(home,/부분합 · 가격 제외 2개/)
  assert.match(home,/2개 질문 · 3명 → 4명/)
+ assert.match(home,/수아의 로투스 발견/)
+ assert.match(home,/지난주 없던 초코파이 등장/)
  assert.match(home,/data-do="card"/)
  assert.ok(files.has('card.js'))
 })
@@ -780,4 +782,15 @@ test('같은 과자를 고른 두 명에게 나눠 정산하고 가격 미입력
  assert.equal(split(d,s).list[1].units.stick,1)
  assert.match(onePage(d,s),/부분합 · 가격 제외 1개/)
  assert.ok(valid(s,d))
+})
+
+import {weeklyMention} from './public/view.js'
+test('주간 변화는 동일 질문과 양쪽의 공통 서비스만 비교한다',()=>{
+ const topic=d.topics[0]
+ const previous={week:'2026-12-20',topics:[topic]}
+ assert.equal(weeklyMention({...d,previous},topic,['pie']),'')
+ assert.equal(weeklyMention({...d,previous:null},topic,['pie']),'')
+ assert.equal(weeklyMention(d,topic,[null]),'')
+ assert.equal(weeklyMention(d,{...topic,q:'다른 질문'},['pie']),'')
+ assert.equal(weeklyMention(d,{...topic,models:topic.models.map(m=>'new-'+m)},['pie']),'')
 })

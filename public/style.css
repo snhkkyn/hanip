@@ -1281,3 +1281,43 @@ dialog .choice small,dialog .note{font-size:13px}
  .direct .order-foot .meal-main{min-height:42px}
 }
 @media(min-width:900px){.order-lines{max-height:48svh}}
+
+.direct-title>div{text-align:left}
+.direct-title>div>span{color:var(--muted);font-size:12px;display:block;line-height:1.4}
+.direct .discovery{border-radius:14px;background:#fff;padding:0 6px 5px;line-height:1.45}
+.direct .discovery summary{padding:6px 7px 3px}
+.question-pair,.week-delta{font-size:12px;color:#506860}
+.question-pair a{color:var(--green);font-weight:700;text-underline-offset:2px}
+.week-delta{color:#81502a}
+.order-labels{display:grid;grid-template-columns:minmax(0,1fr) 17% 24% 27%;padding-top:4px;font-size:12px;line-height:1.3;color:#506860;white-space:nowrap}
+.order-labels span:first-child{text-align:left;padding-left:4px}
+@media(min-width:900px){.direct .meal .discovery{grid-column:1;grid-row:5/7}.order-labels{font-size:13px}}
+@media(max-width:899px){
+ .friday.direct .meal{--size:min(28vw,11.5svh);gap:4px}
+ .direct .meal .roundtable{padding-bottom:3%}
+ .direct .meal .place .tag{margin-top:1px;padding:2px 7px}
+}
+@media(max-height:740px) and (max-width:899px){
+ .friday.direct .meal{--size:min(24vw,9svh);gap:2px}
+ .direct .meal .roundtable{padding-bottom:2%;gap:2px}
+ .direct .discovery summary{padding:3px 6px 1px}
+ .direct .discovery{padding-bottom:2px;line-height:1.3}
+ .order-labels{font-size:11px}
+ .direct .meal .place .tag{padding:1px 5px}
+}
+
+.direct-title .mini{flex-shrink:0;white-space:nowrap}
+.direct-title .mini[hidden]{display:none}
+.direct .live-proof summary strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.direct .live-proof summary span{flex-shrink:0}
+.direct .roundtable .place{min-width:0;overflow:visible}
+.direct .roundtable .place .tag{min-width:0;max-width:99%}
+@media(max-width:365px){
+ .direct-title>div>span{font-size:11px}
+ .direct .meal .place .tag{font-size:11px}
+ .direct .meal .roundtable .place .tag b{font-size:inherit}
+ .direct .meal .roundtable .place{min-height:0;grid-template-columns:minmax(0,1fr)}
+ .direct .order-lines{max-height:148px}
+ .direct .order-labels{padding-top:1px}
+ .direct .meal .live-proof summary strong{font-size:13px}
+}
