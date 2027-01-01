@@ -1,6 +1,6 @@
-import {candidates,questionCover,snackDemand,fillSnacks} from './engine.js'
-import {basketPuzzle,lab,coverage,analyze,split,products,solutions,missingPrices,fortnight,match} from './engine.js'
-import {icon,art,crumb,avatar,picnic} from './art.js'
+import {candidates,questionCover,snackDemand,fillSnacks} from './engine.js?v=5d2b47469f8b'
+import {basketPuzzle,lab,coverage,analyze,split,products,solutions,missingPrices,fortnight,match} from './engine.js?v=5d2b47469f8b'
+import {icon,art,crumb,avatar,picnic} from './art.js?v=5d2b47469f8b'
 export const esc=x=>String(x).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))
 export const money=x=>x.toLocaleString('ko-KR')+'원'
 export function settlement(d,s){
