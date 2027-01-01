@@ -794,3 +794,16 @@ test('주간 변화는 동일 질문과 양쪽의 공통 서비스만 비교한�
  assert.equal(weeklyMention(d,{...topic,q:'다른 질문'},['pie']),'')
  assert.equal(weeklyMention(d,{...topic,models:topic.models.map(m=>'new-'+m)},['pie']),'')
 })
+
+test('첫 질문에서 빠진 과자와 건너뛰기를 같은 테이블에 표시한다',()=>{
+ const s=trialBasket(d,initial())
+ const html=onePage(d,s,false,'choose')
+ assert.match(html,/data-phase="choose"/)
+ assert.match(html,/체험 건너뛰기/)
+ assert.match(html,/수아의 로투스가 빠졌어요/)
+ assert.match(html,/class="add-seat"/)
+ s.picksBySeat.fill('pie')
+ assert.doesNotMatch(onePage(d,s,false,'first'),/not-first/)
+ s.picksBySeat.fill(null)
+ assert.match(onePage(d,s,false,'choose'),/첫 과자 고르기/)
+})
