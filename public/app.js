@@ -52,7 +52,7 @@ function restore(){
   render()
   main.insertAdjacentHTML('afterbegin',welcome(d,s,snack,pair))
   history.replaceState(null,'',appRoot)
- }else render(start)
+ }else render(start||(!location.hash&&params.get('start')==='table'))
  const savedTeam=!location.hash&&readTeams()[0]
  if(savedTeam&&savedTeam.week<d.week){
   const note=document.createElement('button')

@@ -1,6 +1,6 @@
 # 한입만
 
-[한입만 사용하기](https://snhkkyn.github.io/hanip/) · [시연 영상 보기 (YouTube)](https://youtu.be/OfhmbhRnPko) · [모바일 시연 GIF](https://raw.githubusercontent.com/snhkkyn/hanip/main/examples/meal-demo.gif) · [상품별 근거 보기](https://snhkkyn.github.io/hanip/guide/)
+[한입만 사용하기](https://snhkkyn.github.io/hanip/?start=table) · [시연 영상 보기 (YouTube)](https://youtu.be/OfhmbhRnPko) · [모바일 시연 GIF](https://raw.githubusercontent.com/snhkkyn/hanip/main/examples/meal-demo.gif) · [상품별 근거 보기](https://snhkkyn.github.io/hanip/guide/)
 
 **우리 팀이 고른 과자, 몇 가지 질문으로 다 찾을 수 있을까요?**
 
@@ -30,7 +30,7 @@
 
 ## 바구니 흔들기 · 4인 예시로 시작하기
 
-1. 매주 금요일 간식을 주문하는 사무실 담당자가 주문 전에 쓰는 도구입니다. [한입만 열기](https://snhkkyn.github.io/hanip/)에서 첫 방문자는 팀원 입력 없이 네 명의 과자 선택 예시로 시작합니다. **과자 하나 비교 → 바구니 흔들기**로 교체 예시를 여세요. 저장한 바구니가 있다면 해당 바구니로 바로 돌아옵니다.
+1. 매주 금요일 간식을 주문하는 사무실 담당자가 주문 전에 쓰는 도구입니다. [한입만 열기](https://snhkkyn.github.io/hanip/?start=table)에서 첫 방문자는 팀원 입력 없이 네 명의 과자 선택 예시로 시작합니다. **과자 하나 비교 → 바구니 흔들기**로 교체 예시를 여세요. 저장한 바구니가 있어도 이 문서의 링크는 간식 테이블부터 엽니다. **팀 바구니**를 누르면 기존 바구니로 돌아갑니다.
 2. **바구니 흔들기**를 누르면 ChatGPT의 답만 빼고 다시 배정합니다. 민지의 초코파이가 사라집니다.
 3. **새우깡 한 묶음 더 담기**와 **빈츠 조합으로 바꾸기** 중 하나를 골라 보세요. 두 과자를 같은 AI에 잇는 선이 무엇을 뜻하는지 확인할 수 있습니다.
 4. **친구에게 문제 보내기**로 링크를 복사하거나, **빈츠 조합 확인**에서 한 묶음 가격과 수량을 입력하세요. 조합을 적용하기 전까지 원래 바구니는 바뀌지 않습니다.
@@ -91,7 +91,7 @@
 
 ## 실행
 
-브라우저에서 [한입만 열기](https://snhkkyn.github.io/hanip/)를 누르면 설치나 로그인 없이 바로 사용할 수 있습니다.
+브라우저에서 [한입만 열기](https://snhkkyn.github.io/hanip/?start=table)를 누르면 설치나 로그인 없이 바로 사용할 수 있습니다.
 
 ### 개발자용 로컬 실행
 
