@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {dirname,join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
@@ -12,6 +13,13 @@ export function staticSite(){
  const pages=build(read('data.json').toString(),{})
  const files=new Map([['.nojekyll',''],['logo.svg',logo]])
  for(const name of [...assets,'share.png'])files.set(name,read('public/'+name))
+ const code=assets.filter(n=>/\.(js|css)$/.test(n))
+ const hash=createHash('sha256')
+ for(const n of code)hash.update(n).update(files.get(n))
+ const version='?v='+hash.digest('hex').slice(0,12)
+ for(const n of code.filter(n=>n.endsWith('.js'))){
+  files.set(n,files.get(n).toString().replace(/(from\s*['"]\.\/[\w-]+\.js)(?=['"])/g,'$1'+version))
+ }
  const urls=[]
  for(const [path,body] of pages){
   if(!/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)?)?$/.test(path))throw Error('Invalid page path')
@@ -26,7 +34,7 @@ export function staticSite(){
    .replace(/(href|src)="(\/[^"]*)"/g,(_,attr,local)=>{
     const name=local.slice(1)
     if(pages.has(local))return attr+'="'+pageHref(name,site.pathname)+'"'
-    if(files.has(name))return attr+'="'+site.pathname+name+'"'
+    if(files.has(name))return attr+'="'+site.pathname+name+(code.includes(name)?version:'')+'"'
     throw Error('Missing local target: '+local)
    })
   if(!html.includes('출처: GenRank.com')||/localhost|127\.0\.0\.1|noindex|GENRANK_API_KEY|KCA_API_KEY|Bearer /i.test(html))throw Error('Invalid output: '+path)

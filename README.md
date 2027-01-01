@@ -1,6 +1,6 @@
 # 한입만
 
-[한입만 사용하기](https://snhkkyn.github.io/hanip/?start=table) · [기능 시연 (이전 디자인)](https://youtu.be/OfhmbhRnPko) · [모바일 시연 GIF](https://raw.githubusercontent.com/snhkkyn/hanip/main/examples/meal-demo.gif) · [상품별 근거 보기](https://snhkkyn.github.io/hanip/guide/)
+[한입만 사용하기](https://snhkkyn.github.io/hanip/?start=preferences) · [기능 시연 (이전 디자인)](https://youtu.be/OfhmbhRnPko) · [모바일 시연 GIF](https://raw.githubusercontent.com/snhkkyn/hanip/main/examples/meal-demo.gif) · [상품별 근거 보기](https://snhkkyn.github.io/hanip/guide/)
 
 **우리 팀 간식 취향, 몇 가지 질문으로 다 찾을 수 있을까요?**
 

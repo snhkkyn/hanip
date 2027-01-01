@@ -41,12 +41,16 @@ test('GitHub Pages의 모든 HTML은 첫 응답에 본문, 출처, 고유 주소
   assert.doesNotMatch(html,/noindex|localhost|127\.0\.0\.1|API_KEY|Bearer /i)
   for(const [,ref] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)){
    assert.ok(ref.startsWith(site.pathname),ref)
-   assert.ok(files.has(ref.slice(site.pathname.length)+(ref.endsWith('/')?'index.html':'')),ref)
+   assert.ok(files.has(ref.slice(site.pathname.length).split('?')[0]+(ref.endsWith('/')?'index.html':'')),ref)
   }
  }
  assert.equal(titles.size,pages.length)
  assert.ok(files.get('index.html').includes('16,169원'))
- assert.ok(files.get('index.html').includes('src="/hanip/app.js"'))
+ const version=files.get('index.html').match(/src="\/hanip\/app\.js(\?v=[a-f0-9]{12})"/)[1]
+ assert.ok(files.get('index.html').includes('style.css'+version))
+ for(const [name,src] of files)if(name.endsWith('.js')){
+  for(const [,ref] of String(src).matchAll(/from\s*['"](\.\/[^'"]+)['"]/g))assert.ok(ref.endsWith(version),ref)
+ }
 })
 const scenario=(topics,cart,budget=65000,custom={})=>({...basic(),people:topics.map((t,i)=>['팀원'+i,t,i]),cart,budget,custom})
 test('샘플을 실제 가격과 언급으로 계산',()=>{
@@ -653,7 +657,7 @@ test('배포용 31개 문서에서 원문 직접 연결과 공유 카드 모듈�
  for(const [k,html] of pages){
   assert.match(String(html),/href="https:\/\/www\.genrank\.com\/ko-kr\/q\//,k)
  }
- assert.ok(String(files.get('app.js')).includes("from './card.js'"))
+ assert.ok(String(files.get('app.js')).includes("from './card.js?v="))
  const home=String(files.get('index.html'))
  assert.match(home,/두 주 모두 3명 충족/)
  assert.match(home,/부분합 · 가격 제외 1개/)
