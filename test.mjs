@@ -690,3 +690,61 @@ test('흔들기 문제는 한 명만 빠지고 추가 구매로 해결되지 않
  assert.equal(basketPuzzle(d,s,null),null)
  assert.deepEqual(s,initial())
 })
+
+import {coverage} from './public/engine.js'
+test('두 주의 9개 질문에서 4개를 뽑는 126가지 조합을 전수 검산한다',()=>{
+ const x=coverage(d)
+ assert.deepEqual([x.questions.length,x.total,x.current,x.both,x.safe],[9,126,126,70,35])
+ const qs=d.topics.filter(q=>!q.archive&&d.previous.topics.some(t=>t.slug===q.slug&&t.q===q.q))
+ const all=[]
+ for(let mask=0;mask<2**qs.length;mask++){
+  const group=qs.filter((_,i)=>mask&(1<<i))
+  if(group.length===4)all.push(group)
+ }
+ const validFor=(group,drop)=>group.every(q=>[q,d.previous.topics.find(t=>t.slug===q.slug)].every(t=>d.items.some(item=>t.hits[item.id]?.some(i=>t.models[i]!==drop))))
+ assert.equal(all.length,x.total)
+ assert.equal(all.filter(g=>validFor(g,null)).length,x.both)
+ for(const {id,n} of x.exclusions)assert.equal(all.filter(g=>validFor(g,id)).length,n)
+ assert.equal(all.filter(g=>x.exclusions.every(({id})=>validFor(g,id))).length,x.safe)
+ assert.deepEqual(x.exclusions.map(v=>v.n),[35,70,70,70,70,70])
+ assert.equal(coverage({...d,previous:null}),null)
+ assert.equal(coverage({...d,topics:d.topics.slice(0,3)}),null)
+})
+
+import {snackContrast} from './public/view.js'
+test('질문별 비교는 공통 서비스만 세고 순서가 바뀌어도 같은 서비스끼리 연결한다',()=>{
+ const sample={week:'x',topics:[{slug:'food-snacks-best-office-snack',models:['a','b','c'],hits:{bin:[0,1]}},{models:['b','a','d'],hits:{bin:[0,2]}}].map(t=>({...t,group:'products-food-snacks'}))}
+ const r=snackContrast(sample,'bin')
+ assert.deepEqual([r.left,r.right,r.rows.length],[2,1,2])
+ assert.equal(r.rows[1].right,true)
+ sample.topics[1].archive='old'
+ assert.equal(snackContrast(sample,'bin'),null)
+})
+
+import {snackWeek as compareSnackWeeks,welcome as snackScreen} from './public/view.js'
+test('과자별 최대 차이는 같은 측정의 공통 응답에서 자동 선택한다',()=>{
+ const r=snackContrast(d,'bin',0)
+ assert.equal(r.left-r.right,Math.max(...r.ranked.map(x=>x.count))-Math.min(...r.ranked.map(x=>x.count)))
+ assert.ok(r.rows.every(x=>r.ranked.every(q=>q.t.models.includes(x.m))))
+ assert.ok(snackScreen(d,initial(),'bin').includes('최대 차이'))
+ assert.match(compareSnackWeeks({...d,previous:null},'bin'),/없어요/)
+ assert.match(compareSnackWeeks(d,'bin'),/공통/)
+})
+
+import {questionCover} from './public/engine.js'
+test('다섯 과자의 모든 비어 있지 않은 선택에서 최소 질문 수를 전수 대조',()=>{
+ const {options,topics}=questionCover(d,[])
+ for(let bits=1;bits<2**options.length;bits++){
+  const ids=options.filter((_,i)=>bits&(1<<i)).map(p=>p.id)
+  ids.push(ids[0])
+  const actual=questionCover(d,ids)
+  const covers=ts=>ids.every(id=>ts.some(t=>t.hits[id]?.length))
+  assert.equal(actual.after,ids.length)
+  assert.ok(covers(actual.path))
+  for(let k=0;k<2**topics.length;k++){
+   const subset=topics.filter((_,i)=>k&(1<<i))
+   if(subset.length<actual.path.length)assert.ok(!covers(subset))
+  }
+ }
+ assert.equal(questionCover({...d,topics:[]},['pie']).after,0)
+})

@@ -67,7 +67,7 @@ export function art(id){
 }
 
 export function picnic(n,id){
- const plate='<ellipse cx="40" cy="72" rx="27" ry="7" fill="#fffdf6" stroke="#705039" stroke-width="2"/><ellipse cx="40" cy="71" rx="19" ry="3.5" fill="#e9ddc9"/>'
+ const plate='<ellipse cx="40" cy="71" rx="30" ry="8" fill="#e3cbb3" stroke="#704d35" stroke-width="1.6"/><ellipse cx="40" cy="69" rx="30" ry="8" fill="#fffcf5" stroke="#704d35" stroke-width="1.5"/><ellipse cx="40" cy="69" rx="21" ry="4.5" fill="#f0ede2" stroke="#a4baac"/>'
  const snack=id?(id==='biscuit'?crumb():art(id)).replace('<svg ','<svg x="20" y="43" width="40" height="33" ').replace(/class="(art|crumb)"/,'class="portion"'):''
  return avatar(n,!!id).replace('</svg>',plate+snack+'</svg>')
 }

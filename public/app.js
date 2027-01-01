@@ -1,17 +1,34 @@
-import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,basketPuzzle,savedComparison} from './engine.js'
+import {questionCover} from './engine.js'
+import {demoSnacks,teamTable} from './view.js'
+import {snackWeek,welcome,previousGame,snackContrast} from './view.js'
+import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,coverage,basketPuzzle,savedComparison} from './engine.js'
 import {cardFacts,cardSVG,cardPNG} from './card.js'
 import {icon,art,avatar,picnic,animals} from './art.js'
 import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref,credit,weekPanel} from './view.js'
 const $=q=>document.querySelector(q),main=$('main'),dialog=$('dialog')
 const d=JSON.parse($('#dataset').textContent)
+let selected=[],pickedSeats=new Set(),sample=true,teamKey=""
 let s=initial(),historyStack=[],timer,releaseCard
 function toast(t){
  const bar=$('#notice')
  bar.textContent=t;bar.hidden=false;clearTimeout(timer)
  timer=setTimeout(()=>bar.hidden=true,3500)
 }
-function render(){main.innerHTML=view(d,s,historyStack.length>0)}
+
+function lastSnack(){
+ try{return d.items.find(p=>p.id===localStorage.getItem('hanip-last-snack')&&d.topics.some(t=>t.group==='products-food-snacks'&&match(t,p.id)))}catch{return null}
+}
+function showLastSnack(){
+ const last=lastSnack(), target=main.querySelector('.bite-grid')||main.querySelector('.intro p')
+ if(!target||!last||location.hash||target.parentElement.querySelector(".last-bite"))return
+ target.insertAdjacentHTML('afterend',btn('revisit:'+last.id,'지난 선택 · '+esc(last.label)+' 주간 변화 →','last-bite'))
+}
+function render(start=false){
+ main.innerHTML=view(d,s,historyStack.length>0,start===true)
+ showLastSnack()
+}
 function restore(){
+ let start=!location.hash
  s=initial();historyStack=[]
  try{
   const saved=location.hash?decodeURIComponent(location.hash.slice(1)):(localStorage.getItem('hanip-v3')||localStorage.getItem('hanip-v2')||localStorage.getItem('hanip-v1'))
@@ -22,13 +39,27 @@ function restore(){
    const obj=migrate(raw,d)
    if(challenge)delete obj.quizWeek
    if(!valid(obj,d))throw Error()
+   start=false
    s=obj
    if(challenge&&week!==d.week)toast('측정 주차가 바뀌어 최신 바구니를 보여드려요.')
    else if(challenge)queueMicrotask(()=>laboratory(true))
    else if(location.hash)toast('공유받은 바구니를 열었어요. 수정하면 이 기기에 저장돼요.')
   }
  }catch{toast('저장된 바구니를 열 수 없어 예시를 보여드려요.')}
- render()
+ const params=new URLSearchParams(location.search)
+ const snack=params.get('snack'),pair=Number(params.get('pair'))
+ if(!location.hash&&snack&&d.items.some(p=>p.id===snack)&&Number.isInteger(pair)&&pair>=0&&pair<=2){
+  render()
+  main.insertAdjacentHTML('afterbegin',welcome(d,s,snack,pair))
+  history.replaceState(null,'',appRoot)
+ }else render(start)
+ const savedTeam=!location.hash&&readTeams()[0]
+ if(savedTeam&&savedTeam.week<d.week){
+  const note=document.createElement('button')
+  note.type='button';note.className='return-team';note.dataset.do='library'
+  note.textContent=savedTeam.basket.title+' · '+savedComparison(d,savedTeam.basket,savedTeam)+' →'
+  main.prepend(note)
+ }
 }
 restore()
 window.addEventListener('hashchange',restore)
@@ -263,11 +294,19 @@ function loadTeam(i,onlyTeam){
  if(!entry)return library()
  change(v=>{delete v.binExample;Object.assign(v,structuredClone(entry.basket));if(onlyTeam){delete v.binExample;v.cart={};v.custom={};v.pending={}}},'현재 주차와 가격으로 다시 계산했어요.')
 }
+function compareSaved(basket){
+ const before=analyze(d,basket),now=analyze(d,s)
+ const changes=products(d,s).flatMap(p=>{
+  const prev=basket.cart[p.id]||0,next=s.cart[p.id]||0
+  return prev===next?[]:[esc(p.label)+' '+prev+' → '+next+'묶음']
+ })
+ return '<details><summary>현재 바구니와 비교</summary><p>같은 측정 주차 '+esc(d.week)+' 기준 · 저장본 → 현재</p><p>'+money(before.total)+' → '+money(now.total)+' · 필수 '+before.count+'/'+basket.people.length+'명 → '+now.count+'/'+s.people.length+'명</p><p>'+(changes.join(' · ')||'상품과 묶음 수가 같아요.')+'</p></details>'
+}
 function library(){
  const list=readTeams()
  const entries=list.map((record,i)=>{
   const {week,basket}=record
-  return '<div class="row"><b>'+esc(basket.title)+'</b><small>저장 '+esc(week)+' · 예산 '+money(basket.budget)+'</small><p>'+basket.people.map(p=>esc(p[0])).join(' · ')+'</p><p>'+savedComparison(d,basket,record)+'</p><div class="tools">'+btn('load:'+i,'이 바구니 다시 쓰기','pale')+btn('team:'+i,'팀과 예산만','pale')+btn('forget:'+i,'목록에서 삭제','quiet')+'</div></div>'
+  return '<div class="row"><b>'+esc(basket.title)+'</b><small>저장 '+esc(week)+' · 예산 '+money(basket.budget)+'</small><p>'+basket.people.map(p=>esc(p[0])).join(' · ')+'</p><p>'+savedComparison(d,basket,record)+'</p>'+compareSaved(basket)+'<div class="tools">'+btn('load:'+i,'이 바구니 다시 쓰기','pale')+btn('team:'+i,'팀과 예산만','pale')+btn('forget:'+i,'목록에서 삭제','quiet')+'</div></div>'
  }).join('')
  modal('내 팀','<p>이 기기에 최근 5개까지 보관해요. 다음 측정 자료가 반영되면 저장 당시와 두 주 연속 충족 인원을 비교해요. 직접 입력한 가격은 전체 열기에서만 유지돼요.</p>'+btn('bookmark','현재 팀과 바구니 보관','green full')+'<h3>보관한 바구니</h3>'+(entries||'<p>아직 보관한 팀이 없어요.</p>')+btn('week','이번 주 근거 확인','quiet full'))
 }
@@ -283,7 +322,36 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-do]')
  if(!b)return
  const [a,id]=b.dataset.do.split(':'),i=Number(id)
- const actions={more:()=>modal("바구니 더보기",'<div class="more-controls">'+$(".under").innerHTML+'</div>'+$(".insight details").outerHTML+'<div class="more-source">'+$("footer").innerHTML+'</div>'),lab:laboratory,fortnight:()=>twoWeeks(s),keepPair,
+ const experiment=(html,focus)=>{
+   main.querySelector('.friday')?.remove()
+   main.insertAdjacentHTML('afterbegin',html)
+   if(main.querySelector('.bite-grid'))showLastSnack()
+   window.scrollTo(0,0)
+   main.querySelector(focus)?.focus({preventScroll:true})
+ }
+ if(teamKey!==JSON.stringify(s.people)){
+  teamKey=JSON.stringify(s.people);selected=demoSnacks(d,s);pickedSeats.clear();sample=true
+ }
+ const meal=step=>{dialog.close();experiment(teamTable(d,s,selected,step,sample),'.meal h1')}
+ const choices=questionCover(d,selected)
+ const actions={table:()=>meal(0),uncover:()=>meal(1),discover:()=>meal(2),
+ seat:()=>modal(s.people[i][0]+'의 과자','<div class="bite-grid">'+choices.options.map(p=>btn('pickSnack:'+p.id+':'+i,art(p.id)+esc(p.label)+(selected[i]===p.id?' ✓':''))).join('')+'</div>'),
+ pickSnack:()=>{selected[Number(b.dataset.do.split(':')[2])]=id;pickedSeats.add(Number(b.dataset.do.split(':')[2]));sample=pickedSeats.size<selected.length;meal(0);main.querySelector('[data-do="seat:'+b.dataset.do.split(':')[2]+'"]')?.classList.add('nod')},
+ mealBuy:()=>mealPurchase(selected),mealCard:()=>mealCard(selected,sample),
+ shareTaste:()=>{
+   const {a,b:other,left,right,rows}=snackContrast(d,id,Number(b.dataset.do.split(':')[2]))
+   const label=product(d,s,id).label
+   const message=label+' 한 가지, 질문 두 개. AI '+rows.length+'곳 중 ‘'+a.label+'’에선 '+left+'곳, ‘'+other.label+'’에선 '+right+'곳이 언급했어요. '+main.querySelector('.bite-paper p strong').textContent+'\n출처: GenRank.com · '+d.week+'\n내 과자도 확인하기 '+location.origin+appRoot+'?snack='+id+'&pair='+b.dataset.do.split(':')[2]
+   modal('내 과자 결과 공유','<textarea readonly></textarea>'+btn('copy','결과 복사','primary full'))
+   dialog.querySelector('textarea').value=message
+ },taste:()=>experiment(welcome(d,s),'.bite-grid button'),revisit:()=>modal(product(d,s,id).label+' · 지난 측정과 비교','<div class="week-bite">'+snackWeek(d,id)+credit+'</div>'+btn('chooseSnack:'+id,'질문별 차이 보기','green full')),
+ chooseSnack:()=>{
+   dialog.close()
+   try{localStorage.setItem('hanip-last-snack',id)}catch{}
+   experiment(welcome(d,s,id),'[aria-pressed=true]')
+ },
+ switchQuestion:()=>experiment(welcome(d,s,b.dataset.do.split(':')[2],i),'[aria-pressed=true]'),
+ oldGame:()=>experiment(previousGame(d,s)||welcome(d,s),'.shake-now'),openTeam:()=>{dialog.close();render()},openCart:()=>render(),shakeNow:()=>laboratory(false,true),coverage:showCoverage,more:()=>modal("바구니 더보기",'<div class="more-controls">'+$(".under").innerHTML+'</div>'+$(".insight details").outerHTML+'<div class="more-source">'+$("footer").innerHTML+'</div>'),lab:laboratory,fortnight:()=>twoWeeks(s),keepPair,
  card:()=>showCard(s,false),'pair-card':()=>showCard(pairDraft,true),
  'pair-price':()=>pairPrice(id),'back-pair':()=>twoWeeks(pairDraft),
  prices,defaults:()=>change(v=>restorePrices(v,d)),dismiss:()=>change(v=>delete v.pending[id]),week:showWeek,library,bookmark,cheapest,load:()=>loadTeam(i,false),team:()=>loadTeam(i,true),
@@ -438,7 +506,7 @@ async function showCard(basket,fromPanel){
 }
 dialog.addEventListener('close',()=>{if(!dialog.open)releaseCard?.()})
 
-function laboratory(friend=false){
+function laboratory(friend=false,instant=false){
  const x=lab(d,s)
  if(!x)return modal('바구니 흔들기','<p>필수 질문마다 같은 AI 6곳의 연속 두 주 기록이 필요해요.</p>'+btn('week','질문별 기록 보기','pale full'))
  const {rows,models,overlap:o,quote:q,r}=x
@@ -453,7 +521,7 @@ function laboratory(friend=false){
  '<div class="lab-tabs">'+pick(rows.map(row=>row.label),'row')+'</div>'+
  '<div class="lab-result" aria-live="polite"></div><button class="try-ai" type="button"></button>'+
  '<div class="lab-fact"></div><details><summary>다른 AI 직접 빼기</summary><div class="lab-models">'+pick(models.map(model),'model')+'</div></details>'+
- price+'<div class="lab-credit">'+credit+' · '+days[0]+' / '+days[1]+'</div>'+
+ price+(coverage(d)?btn('coverage','전체 취향 조합 비교','quiet full'):'')+'<div class="lab-credit">'+credit+' · '+days[0]+' / '+days[1]+'</div>'+
  '<details><summary>42가지 경우 비교 · 질문 근거</summary>'+table+
  '<p>두 주 각각 AI 1곳 또는 2곳을 제외했을 때 모두에게 배정된 횟수예요. 만족 확률은 아니에요.</p>'+
  (q?'<p>가격 상한은 '+esc(rows[0].label)+' 총액과 예산을 모두 넘지 않는 한 묶음 가격이에요. 수량을 바꾸면 달라져요.</p>':'')+
@@ -481,7 +549,7 @@ function laboratory(friend=false){
    const title=step===0?(guess?'누구의 간식이 사라질까요?':'간식은 그대로인데 누가 빈손이 될까요?'):step===1?who+' 님의 간식을 되찾으려면?':choice==='swap'?'맞았어요! 모두 간식을 받았어요':money(delta)+' 더 써도 '+who+' 님은 빈손이에요'
    const hint=step===0?(guess?provider+' 답을 뺄 거예요. 한 명을 골라 보세요.':esc(rows[0].label)+' 예시 · 실제 바구니는 그대로예요.'):step===1?((prediction===null?'':prediction===target?'정답! ':'아쉬워요. ')+provider+' 답을 빼니 '+start.count+'명 중 '+after.count+'명만 남았어요.'):'같은 조건에서 '+second+' 추가 '+extra.count+'명 · '+swap+' 조합 '+fixed.count+'명'
    const graph='<div class="game-map"><div>'+first+'</div><div>'+second+'</div><svg viewBox="0 0 240 16" aria-hidden="true"><path d="M60 0V8H180V0M120 8V16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><strong>'+provider+' 제외 → '+who+' 님과 연결 끊김</strong></div>'
-   const controls=step===0?(guess?'':action('shake','바구니 흔들기','go')):step===1?action('add',second+' 한 묶음 더 담기 · +'+money(delta))+action('swap',swap+' 조합으로 바꾸기'):graph+'<p>'+esc(o.t.label)+' 질문에 두 상품을 언급한 건 '+provider+'뿐이에요.</p>'+action('lab2',swap+' 조합 확인'+(q?' · 가격 미정':''),'go')+action('send','친구에게 문제 보내기')
+   const controls=step===0?(guess?'':action('shake','바구니 흔들기','go')):step===1?action('add',second+' 한 묶음 더 담기 · +'+money(delta))+action('swap',swap+' 조합으로 바꾸기'):graph+'<p>'+esc(o.t.label)+' 질문에 두 상품을 언급한 건 '+provider+'뿐이에요.</p>'+action('lab2',swap+' 조합 확인'+(q?' · 가격 미정':''),'go')+action('send','친구에게 문제 보내기')+(coverage(d)?btn('coverage','다른 취향 조합도 확인하기','more-facts'):'')
    scene.innerHTML='<div aria-live="polite"><h3>'+title+'</h3><p>'+hint+'</p></div>'+team(result,guess)+controls+'<div class="game-nav">'+(step?action('reset','다시 하기'):'')+action('lab','직접 실험하기 →')+'</div>'+source
    dialog.scrollTop=0
    if(step===1&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -510,9 +578,9 @@ function laboratory(friend=false){
     return
    }
    if(key==='lab2'){index=2;off.add(o.provider)}
-   scene.remove();root.hidden=false;paint();dialog.scrollTop=0
+   if(instant)render();scene.remove();root.hidden=false;paint();dialog.scrollTop=0
   }
-  draw(0)
+  draw(instant?1:0)
  }else if(friend)toast('지금은 같은 문제가 만들어지지 않아 직접 실험을 열었어요.')
 
  function paint(){
@@ -566,3 +634,76 @@ function laboratory(friend=false){
  }
  paint()
 }
+
+function showCoverage(){
+ const c=coverage(d)
+ if(!c)return modal('취향 비교','연속된 두 주의 같은 질문이 부족해요.')
+ const {questions,total,current,both,safe,exclusions}=c
+ const select='<label class="compare-ai">두 주에서 <select aria-label="제외할 AI">'+exclusions.map(({id,n})=>'<option value="'+n+'">'+esc(model(id))+'</option>').join('')+'</select> 제외 <output>'+exclusions[0].n+'개</output></label>'
+ const days=[d.previous.week,d.week]
+ const steps=[['이번 주',current],['두 주 모두',both],['AI 한 곳씩 빼도',safe]]
+ const counts=steps.map(([label,n])=>'<div class="sample-row"><span>'+label+'</span><svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="10" fill="#eee7d7"/><rect width="'+100*n/total+'" height="10" fill="#23745b"/></svg><strong>'+n+'개</strong></div>').join('')
+ const why=q=>!q.before.size?'지난주 없음':!q.now.size?'이번 주 없음':q.before.size===1?'지난주 1곳':q.now.size===1?'이번 주 1곳':'두 곳 이상'
+ const row=q=>'<div class="sample-detail"><a target="_blank" rel="noopener" href="https://www.genrank.com/ko-kr/q/'+esc(q.t.slug)+'">'+esc(q.t.label)+' ↗</a><span>'+q.before.size+' → '+q.now.size+'곳</span><small>'+why(q)+'</small></div>'
+ const list=questions.filter(q=>q.before.size<=1||q.now.size<=1)
+ modal(d.items.length+'종을 다 사도?', '<div class="sample"><h3>'+total+'가지 중 '+safe+'가지만 남아요</h3>'+
+ '<p>취향이 모두 다른 4인 팀, 수량은 무제한. AI 어느 한 곳을 빼도 전원이 받는 경우예요.</p>'+counts+
+ select+'<h4>상품을 언급한 AI · 지난주 → 이번 주</h4>'+list.map(row).join('')+list.filter(q=>q.before.size===1&&q.now.size>1).map(q=>'<p class="blind">'+esc(q.t.label)+' · 지난주엔 '+esc(model([...q.before][0]))+'만 언급</p>').join('')+
+ '<details><summary>계산 방법과 전체 질문 '+questions.length+'개</summary><p>총 '+d.topics.length+'개 질문 중 연속 두 주에 같은 AI 6곳이 답한 동일 질문만 골랐어요. 서로 다른 질문 네 개를 한 명씩 맡긴 가상 조합이에요. 각 주에 AI 한 곳씩 어느 곳을 빼도 상품이 하나 이상 연결돼야 남아요. 실제 팀 비율이나 선호도는 아니에요.</p>'+questions.map(row).join('')+'</details>'+
+ '<small>'+credit+' · '+days.join(' / ')+'</small>'+btn('openTeam','우리 팀 바구니 보기','green full')+'</div>')
+ const picker=dialog.querySelector('.compare-ai select')
+ picker.onchange=()=>{dialog.querySelector('.compare-ai output').value=picker.value+'개'}
+}
+
+function mealPurchase(ids){
+ const goods=products(d,s).filter(p=>ids.includes(p.id))
+ const rows=goods.map(p=>{
+  const need=ids.filter(id=>id===p.id).length
+  return '<fieldset><legend>'+esc(p.label)+' · '+need+'명</legend>'+(p.price?money(p.price)+' / '+p.qty+p.unit:field(p.id,'한 묶음 가격 (원)','',999999,true)+field(p.id+'Qty','한 묶음 수량',p.qty,2000,true))+'</fieldset>'
+ })
+ form('선택한 과자 담기','<p>한 사람당 한 개씩, 현재 담긴 수량에서 부족한 묶음만 추가해요. 팀 취향과 정산은 기존 설정을 유지해요.</p>'+rows.join(''),v=>{
+  const next=structuredClone(s)
+  for(const p of goods){
+   if(!p.price)setPrice(next,p.id,+v[p.id],+v[p.id+'Qty'])
+   const qty=next.custom[p.id]?.[1]||p.qty
+   next.cart[p.id]=Math.max(next.cart[p.id]||0,Math.ceil(ids.filter(id=>id===p.id).length/qty))
+  }
+  const amount=analyze(d,next).total
+  if(amount>next.budget){dialog.querySelector('[role=alert]').textContent='예산을 '+money(amount-next.budget)+' 초과해요. 바구니에서 예산이나 상품을 조정해 주세요.';return}
+  change(v=>Object.assign(v,next),'선택한 과자를 포함했어요 · '+money(amount))
+ },'바구니에 반영')
+}
+async function mealCard(ids,isExample){
+ const r=questionCover(d,ids)
+ const name=id=>esc(r.options.find(p=>p.id===id).label)
+ const missed=[...new Set(ids.filter((_,i)=>!(r.first&(1<<i))))].map(name)
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 540 675">
+ <rect width="540" height="675" fill="#245844"/><path fill="#fffdf6" d="M18 19l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7V656l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7Z"/><path stroke="#b7aa97" stroke-dasharray="5 5" d="M36 129H504M36 500H504"/><g text-anchor="middle" fill="#174937" font-family="sans-serif" font-size="19">
+ <text x="270" y="56">한입만 간식 영수증 · ${isExample?'예시':'우리 팀'} ${ids.length}명의 과자</text>
+ <text x="270" y="115" font-weight="bold" font-size="25">첫 질문 ${r.before}명 → 최소 ${r.path.length}문항으로 ${r.after}명</text>
+ <text x="270" y="168">${missed.length?'처음 빠진 과자 · '+missed.join(', '):'첫 질문에서 모두 발견'}</text>
+ ${ids.map((id,i)=>{
+  const col=Math.min(4,ids.length-4*Math.floor(i/4))
+  return '<g transform="translate('+(270+(i%4-(col-1)/2)*122)+' '+((ids.length>4?194:254)+Math.floor(i/4)*144)+')">'+picnic(s.people[i][2],id).replace('<svg ','<svg width="100" height="100" x="-50" ')+'<text y="122">'+name(id)+'</text></g>'
+ }).join('')}
+ <text x="270" y="528" font-weight="bold" font-size="17">${r.path.map(t=>esc(t.label)).join(' + ')}</text>
+ <text x="218" y="570" font-size="16">AI 한 곳 이상이 언급한 과자 기준</text><text x="218" y="627" font-size="16">snhkkyn.github.io/hanip/</text>
+ <text x="218" y="598" font-size="16">출처: GenRank.com · ${esc(d.week)}</text></g>${receiptQR}</svg>`
+ modal('이름 없는 결과 카드','<div class="mealcard">'+svg+'</div><p>이미지를 만드는 중이에요.</p>')
+ const target=dialog.querySelector('.mealcard')
+ try{
+  const blob=await cardPNG(svg)
+  if(!target.isConnected||!dialog.open)return
+  const url=URL.createObjectURL(blob)
+  target.nextElementSibling.innerHTML='<a class="green full" download="hanip-team.png" href="'+url+'">카드 이미지 저장</a>'
+  releaseCard=()=>{URL.revokeObjectURL(url);releaseCard=null}
+  if(navigator.canShare?.({files:[new File([blob],'hanip.png',{type:'image/png'})]})){
+   const button=document.createElement('button');button.textContent='카드 공유';button.className='pale full'
+   button.onclick=()=>navigator.share({files:[new File([blob],'hanip.png',{type:'image/png'})]}).catch(()=>{})
+   target.after(button)
+  }
+ }catch{if(target.isConnected)target.nextElementSibling.textContent='이미지를 만들 수 없어요. 화면을 캡처해 주세요.'}
+}
+
+// Static QR for https://snhkkyn.github.io/hanip/ (ReportLab, version 3-M).
+const receiptQR='<g transform="translate(403 551) scale(3)" shape-rendering="crispEdges"><path fill="#111" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM10 0h1v1h-1zM13 0h1v1h-1zM16 0h1v1h-1zM17 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM14 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM18 1h1v1h-1zM19 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM19 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM12 3h1v1h-1zM13 3h1v1h-1zM14 3h1v1h-1zM15 3h1v1h-1zM18 3h1v1h-1zM19 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM17 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM17 5h1v1h-1zM19 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM16 7h1v1h-1zM17 7h1v1h-1zM18 7h1v1h-1zM19 7h1v1h-1zM20 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM15 8h1v1h-1zM17 8h1v1h-1zM24 8h1v1h-1zM27 8h1v1h-1zM0 9h1v1h-1zM5 9h1v1h-1zM8 9h1v1h-1zM11 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM20 9h1v1h-1zM21 9h1v1h-1zM22 9h1v1h-1zM25 9h1v1h-1zM28 9h1v1h-1zM0 10h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1zM13 10h1v1h-1zM17 10h1v1h-1zM20 10h1v1h-1zM23 10h1v1h-1zM26 10h1v1h-1zM27 10h1v1h-1zM28 10h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM12 11h1v1h-1zM15 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM22 11h1v1h-1zM23 11h1v1h-1zM24 11h1v1h-1zM27 11h1v1h-1zM0 12h1v1h-1zM2 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM10 12h1v1h-1zM12 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM18 12h1v1h-1zM19 12h1v1h-1zM20 12h1v1h-1zM21 12h1v1h-1zM22 12h1v1h-1zM25 12h1v1h-1zM27 12h1v1h-1zM28 12h1v1h-1zM1 13h1v1h-1zM2 13h1v1h-1zM8 13h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM13 13h1v1h-1zM15 13h1v1h-1zM16 13h1v1h-1zM20 13h1v1h-1zM22 13h1v1h-1zM25 13h1v1h-1zM28 13h1v1h-1zM0 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM10 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM20 14h1v1h-1zM24 14h1v1h-1zM25 14h1v1h-1zM27 14h1v1h-1zM28 14h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1zM4 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM20 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM25 15h1v1h-1zM27 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM21 16h1v1h-1zM22 16h1v1h-1zM25 16h1v1h-1zM27 16h1v1h-1zM28 16h1v1h-1zM1 17h1v1h-1zM2 17h1v1h-1zM4 17h1v1h-1zM5 17h1v1h-1zM9 17h1v1h-1zM14 17h1v1h-1zM15 17h1v1h-1zM20 17h1v1h-1zM21 17h1v1h-1zM22 17h1v1h-1zM25 17h1v1h-1zM26 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM3 18h1v1h-1zM6 18h1v1h-1zM8 18h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM11 18h1v1h-1zM12 18h1v1h-1zM13 18h1v1h-1zM18 18h1v1h-1zM21 18h1v1h-1zM27 18h1v1h-1zM28 18h1v1h-1zM1 19h1v1h-1zM2 19h1v1h-1zM3 19h1v1h-1zM4 19h1v1h-1zM7 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM16 19h1v1h-1zM17 19h1v1h-1zM19 19h1v1h-1zM21 19h1v1h-1zM22 19h1v1h-1zM24 19h1v1h-1zM25 19h1v1h-1zM27 19h1v1h-1zM0 20h1v1h-1zM3 20h1v1h-1zM6 20h1v1h-1zM7 20h1v1h-1zM12 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM17 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM26 21h1v1h-1zM27 21h1v1h-1zM28 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM10 22h1v1h-1zM11 22h1v1h-1zM14 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM25 22h1v1h-1zM27 22h1v1h-1zM28 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM14 23h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM18 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM25 23h1v1h-1zM27 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM14 24h1v1h-1zM17 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM10 25h1v1h-1zM11 25h1v1h-1zM13 25h1v1h-1zM14 25h1v1h-1zM16 25h1v1h-1zM20 25h1v1h-1zM21 25h1v1h-1zM23 25h1v1h-1zM24 25h1v1h-1zM26 25h1v1h-1zM27 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM8 26h1v1h-1zM10 26h1v1h-1zM14 26h1v1h-1zM17 26h1v1h-1zM19 26h1v1h-1zM20 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM25 26h1v1h-1zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM10 27h1v1h-1zM11 27h1v1h-1zM12 27h1v1h-1zM15 27h1v1h-1zM17 27h1v1h-1zM19 27h1v1h-1zM20 27h1v1h-1zM22 27h1v1h-1zM24 27h1v1h-1zM27 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM10 28h1v1h-1zM11 28h1v1h-1zM15 28h1v1h-1zM16 28h1v1h-1zM17 28h1v1h-1zM19 28h1v1h-1zM20 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1zM27 28h1v1h-1zM28 28h1v1h-1z"/></g>'
