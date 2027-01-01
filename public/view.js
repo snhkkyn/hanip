@@ -1,4 +1,4 @@
-import {questionCover,snackDemand,fillSnacks} from './engine.js'
+import {candidates,questionCover,snackDemand,fillSnacks} from './engine.js'
 import {basketPuzzle,lab,coverage,analyze,split,products,solutions,missingPrices,fortnight,match} from './engine.js'
 import {icon,art,crumb,avatar,picnic} from './art.js'
 export const esc=x=>String(x).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))
@@ -279,36 +279,36 @@ export function snackWeek(d,id){
  return lines.sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff)).map(x=>x.html).join('')||'같은 질문의 비교 자료가 없어요.'
 }
 
-export function demoSnacks(d,s){
- const {options}=questionCover(d,[])
- return s.people.map((_,i)=>options.find(x=>x.id===['pie','stick','lotus','bin'][i%4])?.id||options[0]?.id)
-}
 function tableSeats(d,s,choices,r){
  const label=id=>d.items.find(p=>p.id===id)?.label||'고르기'
  return s.people.map(([name,,animal],i)=>{
   const hit=!!(r.first&(1<<i)),id=choices[i]
   const shown=!!id
   const figure='<span class="figure" aria-hidden="true"><span class="toy pet'+animal+'"></span><span class="china"></span>'+(shown?'<span class="treat">'+art(id)+'</span>':'')+'</span>'
-  return btn('seat:'+i,figure+'<span class="tag"><b>'+esc(name)+'</b> · '+esc(label(id))+'</span>','place '+(!shown?'missed-plate':!hit?'not-first':''),name+' 과자 선택')
+  return btn('seat:'+i,figure+'<span class="tag"><b>'+esc(name)+'</b> · '+'<span class="seat-topic">'+esc(d.topics[s.people[i][1]].label.replace('운동할 때 마실 음료','운동 음료').replace('에너지·스포츠 음료','스포츠 음료'))+'</span><span class="seat-product">'+esc(id?label(id):'미선택')+'</span></span>','place '+(!shown?'missed-plate':!hit?'not-first':''),name+' 취향 설정')
  }).join('')
 }
 export function trialBasket(d,s){
- const next={...s,cart:{},picksBySeat:demoSnacks(d,s),tableDemo:true}
+ const next={...s,cart:{},picksBySeat:s.people.map(([,j])=>candidates(d,j)[0]?.id||null),tableDemo:true}
  return fillSnacks(d,next)
 }
 export function onePage(d,s,undo=false,phase='order'){
  const ids=s.picksBySeat||s.people.map(()=>null)
- const r=questionCover(d,ids)
+ const r=questionCover(d,ids,true)
+ const wishes=s.people.flatMap(([name,,,extra=[]])=>extra.map(j=>({name,t:d.topics[j],p:candidates(d,j)[0]})))
+ const foundWishes=wishes.filter(w=>w.p).length
+ const initialWishes=wishes.filter(w=>w.p&&match(r.base||{hits:{}},w.p.id)).length
  if(!r.base||!r.options.length)return welcome(d,s)
  const items=snackDemand(d,s), selected=ids.filter(Boolean).length
  const missing=items.filter(p=>!p.price),total=items.reduce((v,p)=>v+p.price*p.packs,0)
  const link=t=>'<a target="_blank" rel="noopener" href="https://www.genrank.com/ko-kr/q/'+esc(t.slug)+'">'+esc(t.label)+' ↗</a>'
+ const unresolved=ids.length-selected
  const firstMiss=ids.find((id,i)=>id&&!(r.first&(1<<i)))
  const snack=firstMiss?product(d,s,firstMiss).label:''
  const first=ids.flatMap((id,i)=>id&&!(r.first&(1<<i))?[esc(s.people[i][0])]:[])
  const recovered=ids.flatMap((id,i)=>id&&!(r.first&(1<<i))&&(r.all&(1<<i))?[i]:[])
  const who=recovered[0]
- const status=!selected?'캐릭터를 눌러 과자를 골라요':recovered.length?
+ const status=unresolved?'상품 미선택 '+unresolved+'명':!selected?'캐릭터를 눌러 취향을 골라요':recovered.length?
   esc(s.people[who][0])+'의 '+esc(product(d,s,ids[who]).label)+(recovered.length>1?' 외 '+(recovered.length-1)+'명':'')+' 발견!':
   r.before===selected?'첫 질문에 '+selected+'명 모두 등장':'AI 미언급 '+(selected-r.after)+'명'
  const refs=[...new Set([r.base,...r.path])]
@@ -322,36 +322,40 @@ export function onePage(d,s,undo=false,phase='order'){
  return `<section class="friday supper direct" data-phase="${phase}"><div class="meal">
  <div class="story-title">
  <small>${s.tableDemo?'예시 · ':''}사무실 총무의 간식 주문 전</small>
- <h1 tabindex="-1">우리 팀이 고른 과자,<br>AI도 다 찾았을까?</h1></div>
+ <h1 tabindex="-1">우리 팀 간식 취향,<br>AI도 다 찾았을까?</h1></div>
  <div class="direct-title"><div><h1 tabindex="-1">우리 팀 간식${s.tableDemo?'<small>예시</small>':''}</h1><span>총무님, 주문 전 팀 취향을 확인하세요</span></div>${btn('new',icon('plus')+'팀원','mini').replace('<button','<button '+(s.people.length===8?'hidden':''))}</div>
  <div class="roundtable" data-size="${ids.length}"><span class="oak" aria-hidden="true"></span>${tableSeats(d,s,ids,r)}</div>
  <div class="story-actions">
  <div class="start-choices">
- <div class="seat-count"><p>캐릭터를 눌러 선택</p>${ids.length<8?btn('new','＋ 팀원 '+ids.length+'/8','add-seat','팀원 추가'):'<span>8/8명</span>'}</div>
- ${btn(selected?'uncover':'seat:0',selected?'AI 답변 열어보기':'첫 과자 고르기','meal-main')}
+ <div class="seat-count"><p>캐릭터로 취향 설정</p>${ids.length<8?btn('new','＋ 팀원 '+ids.length+'/8','add-seat','팀원 추가'):'<span>8/8명</span>'}</div>
+ ${btn(selected?'uncover':'seat:0',selected?'AI 답변 열어보기':'첫 취향 고르기','meal-main')}
  </div>
  <div class="first-pass">
- <p>${first.length===1?first[0]+'의 '+esc(snack)+((snack.charCodeAt(snack.length-1)-44032)%28?'이':'가')+' 빠졌어요':first.length?first.length+'명의 과자가 빠졌어요':'선택한 과자를 모두 찾았어요!'}</p>
- <div>${link(r.base)} · ${r.before}/${selected}명</div>
- ${btn('discover',recovered.length?'모두 챙기기':'장바구니 확인','meal-main')}
+ <p>${first.length===1?first[0]+'의 '+esc(snack)+((snack.charCodeAt(snack.length-1)-44032)%28?'이':'가')+' 빠졌어요':first.length?first.length+'명의 간식이 빠졌어요':unresolved?'상품 미선택 '+unresolved+'명':'선택한 간식을 모두 찾았어요!'}</p>
+ <div>${link(r.base)} · ${r.before}/${ids.length}명${wishes.length?' · 희망 '+initialWishes+'/'+wishes.length:''}</div>
+ ${btn('discover',recovered.length||foundWishes>initialWishes?'다른 답변에서 찾기':'장바구니 확인','meal-main')}
  </div>
  ${btn('skipStory','체험 건너뛰기 →','skip-story')}
  <small>${credit} · ${esc(d.week)}</small>
  </div>
  <div class="discovery">
- <details class="live-proof"><summary><strong aria-live="polite" title="${status}"><span class="order-status">${status}</span><span class="story-outcome">${recovered.length&&r.after===selected?(r.path.length===2&&r.path.includes(r.base)?'질문 하나 더, ':'')+selected+'명 모두 찾았어요!':status}</span></strong><span>분석 근거</span></summary>
+ <details class="live-proof"><summary><strong aria-live="polite" title="${status}"><span class="order-status">${status}</span><span class="story-outcome">${!unresolved&&recovered.length&&r.after===selected?(r.path.length===2&&r.path.includes(r.base)?'질문 하나 더, ':'')+selected+'명 모두 찾았어요!':status}</span></strong><span>분석 근거</span></summary>
+ <p>필수 취향별 AI 답변 · ${esc(d.week)}</p>
+ ${s.people.map(([name,j],i)=>'<div>'+esc(name)+' · '+link(d.topics[j])+' '+(ids[i]?esc(product(d,s,ids[i]).label)+(match(d.topics[j],ids[i])?' '+match(d.topics[j],ids[i])+'/'+d.topics[j].models.length+'곳':' (직접 선택)'):'미선택')+'</div>').join('')}
+ ${wishes.length?'<p class="wish-list">희망 · 자동 구매 제외</p>'+wishes.map(({name,t,p})=>'<div>'+esc(name)+' · '+link(t)+' '+(t.archive?'이전 자료 '+esc(t.archive):p?btn('item:'+p.id,esc(p.label)+' '+match(t,p.id)+'/'+t.models.length+'곳 ↗'):'미언급')+'</div>').join(''):''}
  <p>최소 ${r.path.length}개 질문 · ${r.before}명 → ${r.after}명</p>
  <p>${link(r.base)} · ${first.length?first.join(', ')+' 미언급':'선택 '+selected+'명'}</p>
  ${r.path.map(t=>'<div>'+original(t,d.week)+'<br>'+[...new Set(ids)].filter(id=>id&&match(t,id)).map(id=>esc(product(d,s,id).label)+' '+match(t,id)+'/'+t.models.length+'곳').join(' · ')+'</div>').join('')}
- <p>같은 주 과자 질문 ${r.topics.length}개 중 가장 많은 선택을 포함하는 최소 조합이에요. AI 한 곳 이상이 언급하면 포함해요.</p>
+ <p>같은 주 간식 질문 ${r.topics.length}개 중 가장 많은 선택을 포함하는 최소 조합이에요. AI 한 곳 이상이 언급하면 포함해요.</p>
  ${btn('taste','과자 비교','pale')}${btn('lab','바구니 흔들기','pale')}${btn('fortnight','최근 조합','pale')}${btn('week','주간 변화','pale')}${btn('coverage','전체 분석','pale')}${btn('card','두 주 결과 카드','pale')}${selected===ids.length?btn('restartStory','다시 체험','pale')+btn('mealCard','간식 영수증','pale'):''}</details>
-  <div class="question-pair">${refs.map(link).join(' → ')}</div>
+  <div class="question-pair">${refs.slice(0,2).map(link).join(' → ')}${refs.length>2?' 외 '+(refs.length-2):''}</div>
+ ${wishes.length?'<button class="wish-count" data-do="showWishes">희망 발견 '+initialWishes+' → '+foundWishes+'/'+wishes.length+'건 · 보기</button>':''}
  ${change?'<div class="week-delta">'+esc(change)+'</div>':''}
  <small class="direct-source">${credit} · ${esc(d.week)}</small></div>
  <div class="order">
  <div class="order-head">${btn('budget','예산 '+money(s.budget)+' '+icon('pen'))}${btn('catalog','+ 상품')}</div>
  <div class="order-labels"><span>상품</span><span>포장 수량</span><span>묶음 가격</span><span>구매 수량</span></div>
- <div class="order-lines">${items.map(row).join('')||'<p>과자나 상품을 골라 주세요.</p>'}</div>
+ <div class="order-lines">${items.map(row).join('')||'<p>취향이나 상품을 골라 주세요.</p>'}</div>
  <div class="order-tools">${undo?btn('undo','되돌리기'):''}${btn('openCart','상세 설정')}${btn('library','내 팀')}${btn('share','링크 공유')}</div>
  </div>
  <div class="order-foot"><div><small>${missing.length?'부분합 · 가격 제외 '+missing.length+'개':total>s.budget?'예산 '+money(total-s.budget)+' 초과':'총액'}</small><strong>${money(total)}</strong></div>${btn('checkout',missing.length?'가격 입력':'정산 및 공유','meal-main')}</div>

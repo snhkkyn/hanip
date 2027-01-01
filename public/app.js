@@ -1,4 +1,4 @@
-import {questionCover,fillSnacks,snackDemand} from './engine.js'
+import {candidates,questionCover,fillSnacks,snackDemand} from './engine.js'
 import {onePage,trialBasket} from './view.js'
 import {snackWeek,welcome,previousGame,snackContrast} from './view.js'
 import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,coverage,basketPuzzle,savedComparison} from './engine.js'
@@ -140,6 +140,7 @@ function member(i){
   <div class="pref-title"><h3>먹고 싶은 간식</h3><div class="tally" aria-live="polite"></div></div>
   <p class="pref-help">종류별 하나씩 · 별표는 필수</p>
   <div class="flavors">${preferenceRows(d)}</div>
+  <div class="pref-product"></div>
   <div class="pick-info"><span>${credit}</span><button type="button" aria-expanded="false" aria-controls="evidence-more">API 근거 ${icon('right')}</button></div>
   <div class="active-question"></div>
   <div id="evidence-more" hidden></div>
@@ -155,6 +156,12 @@ function member(i){
  }
  function paint(){
   const must=selection[0]
+  const box=root.querySelector('.pref-product')
+  if(direct&&box.dataset.topic!==String(must)){
+   box.dataset.topic=String(must)
+   const opts=candidates(d,must)
+   box.innerHTML=must===undefined?'':'<label>필수 상품 <select name="chosen">'+(opts.map(p=>'<option value="'+p.id+'" '+(current?.[1]===must&&s.picksBySeat?.[i]===p.id?'selected':'')+'>'+esc(p.label)+' · '+d.topics[must].hits[p.id].length+'곳</option>').join('')||'<option value="">'+(d.topics[must].archive?'이전 자료만 있음':'이번 주 자료 없음')+'</option>')+'</select></label>'+(current?btn('manual:'+i,'직접 선택'):'')
+  }
   for(const b of root.querySelectorAll('[data-pick]')){
    const j=Number(b.dataset.pick)
    b.setAttribute('aria-pressed',String(selection.includes(j)))
@@ -205,7 +212,15 @@ function member(i){
    root.elements.name.focus();return
   }
   if(!selection.length)return
-  change(v=>{v.people[i]=[username,selection[0],+data.get('animal'),selection.slice(1)]})
+  if(phase==='first')phase='choose'
+  change(v=>{
+   v.people[i]=[username,selection[0],+data.get('animal'),selection.slice(1)]
+   if(direct||v.picksBySeat){
+    v.picksBySeat??=v.people.map(()=>null)
+    v.picksBySeat[i]=direct?data.get('chosen')||null:candidates(d,selection[0])[0]?.id||null
+    delete v.tableDemo
+   }
+  })
  }
  paint()
 }
@@ -359,7 +374,7 @@ document.addEventListener('click',e=>{
    main.querySelector(focus)?.focus({preventScroll:true})
  }
  const selected=s.picksBySeat||s.people.map(()=>null)
- const choices=questionCover(d,selected)
+ const choices=questionCover(d,selected,true)
  const stepTo=next=>{
   phase=next
   const page=main.querySelector('.direct')
@@ -369,7 +384,9 @@ document.addEventListener('click',e=>{
  }
  const actions={uncover:()=>stepTo('first'),discover:()=>stepTo('found'),skipStory:()=>stepTo('order'),restartStory:()=>stepTo('choose'),
  table:()=>{dialog.close();phase='order';render(true);window.scrollTo(0,0)},
- seat:()=>modal(s.people[i][0]+'의 과자','<div class="bite-grid">'+choices.options.map(p=>btn('pickSnack:'+p.id+':'+i,art(p.id)+esc(p.label)+(selected[i]===p.id?' ✓':''))).join('')+'</div><div class="order-tools">'+btn('person:'+i,'이름 · 캐릭터 · 취향')+(selected[i]?btn('pickSnack:none:'+i,'선택 해제'):'')+'</div>'),
+ seat:()=>member(i),
+ showWishes:()=>{const proof=main.querySelector('.live-proof');proof.open=true;proof.querySelector('.wish-list')?.scrollIntoView({block:'nearest'})},
+ manual:()=>modal(s.people[i][0]+'의 간식','<div class="bite-grid">'+choices.options.map(p=>btn('pickSnack:'+p.id+':'+i,art(p.id)+esc(p.label)+(selected[i]===p.id?' ✓':''))).join('')+'</div><div class="order-tools">'+btn('person:'+i,'이름 · 캐릭터 · 취향')+(selected[i]?btn('pickSnack:none:'+i,'선택 해제'):'')+'</div>'),
  pickSnack:()=>{
   const seat=Number(b.dataset.do.split(':')[2])
   if(phase==='first')phase='choose'
@@ -704,20 +721,20 @@ function showCoverage(){
 }
 
 async function mealCard(ids,isExample){
- const r=questionCover(d,ids)
- const name=id=>esc(r.options.find(p=>p.id===id).label)
+ const r=questionCover(d,ids,true)
+ const name=id=>esc(d.items.find(p=>p.id===id).label)
  const missed=[...new Set(ids.filter((_,i)=>!(r.first&(1<<i))))].map(name)
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 540 675">
  <rect width="540" height="675" fill="#245844"/><path fill="#fffdf6" d="M18 19l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7l9 7 9 -7V656l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7l-9 -7 -9 7Z"/><path stroke="#b7aa97" stroke-dasharray="5 5" d="M36 129H504M36 500H504"/><g text-anchor="middle" fill="#174937" font-family="sans-serif" font-size="19">
- <text x="270" y="56">한입만 간식 영수증 · ${isExample?'예시':'우리 팀'} ${ids.length}명의 과자</text>
+ <text x="270" y="56">한입만 간식 영수증 · ${isExample?'예시':'우리 팀'} ${ids.length}명의 간식</text>
  <text x="270" y="115" font-weight="bold" font-size="25">첫 질문 ${r.before}명 → 최소 ${r.path.length}문항으로 ${r.after}명</text>
- <text x="270" y="168">${missed.length?'처음 빠진 과자 · '+missed.join(', '):'첫 질문에서 모두 발견'}</text>
+ <text x="270" y="168">${missed.length?'처음 빠진 간식 · '+missed.slice(0,3).join(', ')+(missed.length>3?' 외 '+(missed.length-3):''):'첫 질문에서 모두 발견'}</text>
  ${ids.map((id,i)=>{
   const col=Math.min(4,ids.length-4*Math.floor(i/4))
   return '<g transform="translate('+(270+(i%4-(col-1)/2)*122)+' '+((ids.length>4?194:254)+Math.floor(i/4)*144)+')">'+picnic(s.people[i][2],id).replace('<svg ','<svg width="100" height="100" x="-50" ')+'<text y="122">'+name(id)+'</text></g>'
  }).join('')}
- <text x="270" y="528" font-weight="bold" font-size="17">${r.path.map(t=>esc(t.label)).join(' + ')}</text>
- <text x="218" y="570" font-size="16">AI 한 곳 이상이 언급한 과자 기준</text><text x="218" y="627" font-size="16">snhkkyn.github.io/hanip/</text>
+ <text x="270" y="528" font-weight="bold" font-size="17">${r.path.slice(0,3).map(t=>esc(t.label)).join(' + ')+(r.path.length>3?' 외 '+(r.path.length-3):'')}</text>
+ <text x="218" y="570" font-size="16">AI 한 곳 이상이 언급한 간식 기준</text><text x="218" y="627" font-size="16">snhkkyn.github.io/hanip/</text>
  <text x="218" y="598" font-size="16">출처: GenRank.com · ${esc(d.week)}</text></g>${receiptQR}</svg>`
  modal('간식 영수증','<div class="mealcard">'+svg+'</div><p>이미지를 만드는 중이에요.</p>')
  const target=dialog.querySelector('.mealcard')
