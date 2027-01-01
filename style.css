@@ -1066,3 +1066,144 @@ dialog .note,dialog p,.panel p{line-height:1.5}
 .meal .roundtable .place b{padding:1px 5px;background:#fff8eb;border-radius:8px}
 .meal .roundtable .place small{margin-top:1px}
 @media(min-width:900px){.friday.supper{padding-top:clamp(32px,13vh,150px)}}
+
+/* 한입만 · 민트와 버터 */
+html{--paper:#f4fcf5;--ink:#092f29;--green:#16493f;--mint:#e0f4e9;--line:#e1ede5;--butter:#ffda62;--muted:#506860}
+body:has(.supper),body:has(.bite),body,header,body:has(.supper) header{background:var(--paper);color:var(--ink)}
+header .brand{color:var(--ink);font-weight:950}
+header .brand .crumb{display:none}
+header .brand:before,.snack-nav button:before{content:"";display:block;width:35px;aspect-ratio:1;background:url(icons.webp) 0 0/200% 200% no-repeat}
+body:has(.supper) header{border:none;box-shadow:none}
+body:has(.supper) header .library{display:none}
+body:has(.supper) header .round{background:none;color:var(--ink);border:0}
+body:has(.supper) header .ico{width:26px;height:26px}
+.friday.supper{padding:0}
+.supper .meal{--size:min(37vw,19svh,172px);gap:clamp(7px,1.4svh,15px);max-width:465px;margin:auto;justify-items:stretch;align-items:center}
+.supper .meal:not([data-step="0"]){--size:min(32vw,15svh,138px);gap:7px}
+.supper .meal h1{font-size:clamp(25px,7.4vw,34px);line-height:1.22;font-weight:950;letter-spacing:-.06em;color:var(--ink)}
+.supper .meal:not([data-step="0"]) h1{font-size:clamp(20px,5vw,26px)}
+.meal-user{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+.supper .meal .roundtable{padding:0 10% 6%;gap:6px 0;isolation:isolate}
+.meal .roundtable .oak{position:absolute;inset:22% -7% -2%;height:auto;width:auto;background:url(oak.webp) center/100% 100% no-repeat;filter:drop-shadow(0 8px 6px #58422226)}
+.meal .roundtable .place{align-content:end;cursor:pointer;position:relative}
+.meal .place .figure{position:relative;width:var(--size);max-width:100%;aspect-ratio:1;display:block}
+.toy,svg.face[data-animal]{background:url(friends.webp) 0 0/200% 200% no-repeat}
+.figure .toy{position:absolute;inset:0 0 5%;filter:drop-shadow(0 3px 2px #72370020)}
+:is(.pet4,.pet5,.pet6,.pet7),svg.face:is([data-animal="4"],[data-animal="5"],[data-animal="6"],[data-animal="7"]){background-image:url(friends2.webp)}
+.china{position:absolute;inset:83% 14% 0;border-radius:50%;background:#fff4de;border:2px solid white;box-shadow:0 3px 0 #ddad7d,0 6px 6px #69351244,inset 0 3px 4px #be925966}
+.figure .treat{position:absolute;display:block;inset:54% 21% 1%;filter:drop-shadow(0 2px 1px #64350944)}
+.figure .treat svg.art{height:100%;width:100%;display:block;margin:0}
+svg.art:is([data-snack="pie"],[data-snack="stick"],[data-snack="lotus"],[data-snack="bin"]){background:url(snacks.webp) 0 0/200% 200% no-repeat}
+svg.art:is([data-snack="pie"],[data-snack="stick"],[data-snack="lotus"],[data-snack="bin"])>*,svg.face[data-animal]>:is(circle,g){opacity:0}
+.toy:is(.pet1,.pet5),svg.face:is([data-animal="1"],[data-animal="5"]),svg.art[data-snack="stick"],.snack-nav .nav-compare:before{background-position:100% 0}
+.toy:is(.pet2,.pet6),svg.face:is([data-animal="2"],[data-animal="6"]),svg.art[data-snack="lotus"],.snack-nav .nav-bag:before{background-position:0 100%}
+.toy:is(.pet3,.pet7),svg.face:is([data-animal="3"],[data-animal="7"]),svg.art[data-snack="bin"],.snack-nav .nav-team:before{background-position:100% 100%}
+.meal .roundtable .place .tag{max-width:98%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(13px,3.6vw,16px);font-weight:800;color:var(--ink);padding:4px 12px;border-radius:16px;background:#fff7df;box-shadow:inset 0 2px 2px white,0 2px 3px #74431350;margin-top:6px;line-height:1.25}
+.meal .roundtable .tag b{padding:0;background:none;font:inherit;color:inherit}
+.meal .roundtable .missed-plate .tag{background:#ffe0bf;color:#743506}
+.missed-plate .toy{transform:rotate(-7deg);filter:saturate(.45)}
+.meal .roundtable:is([data-size="5"],[data-size="6"]){padding-inline:3%}
+.meal .roundtable:is([data-size="7"],[data-size="8"]){padding-inline:0}
+.meal .roundtable:not([data-size="1"],[data-size="2"],[data-size="3"],[data-size="4"]) .place .tag{font-size:12px;padding:4px}
+.meal .roundtable:is([data-size="1"],[data-size="2"]) .oak{inset:45% 0 -9%}
+.meal .roundtable[data-size="3"] .place:last-child{grid-column:1/3}
+.meal .roundtable[data-size="3"] .figure{max-width:50%}
+.meal .roundtable[data-size="3"] .place:not(:last-child) .figure{max-width:100%}
+.supper .meal>p{font-weight:800;color:var(--ink);font-size:clamp(16px,4.6vw,21px)}
+.supper .meal .meal-note{font-size:15px}
+body .meal button.meal-main,body .bite button.bite-primary,body button:is(.primary,.green),dialog button.green.full,body .mealcard~p a.green{background:var(--butter);color:var(--ink);box-shadow:none;border:0;font-weight:850}
+.supper .meal>button.meal-main{margin:0 6%;min-height:clamp(48px,7svh,62px);font-size:clamp(19px,5vw,24px);border-radius:17px}
+.meal .back-meal{padding:0;min-height:28px;justify-self:start;font-size:14px}
+.meal .snack-nav{display:flex;width:100%;height:auto;gap:0;margin:0;justify-content:space-around;background:white;border-radius:26px 26px 0 0;padding:7px 0 max(8px,env(safe-area-inset-bottom));box-shadow:0 -2px 14px #16493f0c}
+.meal .snack-nav button{flex:1;display:grid;justify-items:center;gap:2px;font-size:14px;color:var(--ink);font-weight:750}
+.meal .snack-nav button:before{width:40px}
+.meal .snack-nav button+button{border-left:1px solid #edeae3}
+body:has(.supper) .return-team{display:none}
+.dialog,dialog,.panel,.bite-matrix,.bite-grid button{background:white;border-color:var(--line);color:var(--ink)}
+body .panel,dialog{border-radius:22px}
+body :is(.intro,.panel,dialog,.bite) :is(h1,h2,h3){color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){
+ .place.nod .toy{animation:nod .3s}
+ .meal[data-step="2"] .toy{animation:cheer .42s}
+ .recovered .treat{animation:deliver .42s}
+ .place:active .figure{transform:scale(.96)}
+}
+@media(max-height:720px){
+ .supper .meal{gap:6px;--size:min(35vw,17svh)}
+ .supper .meal:not([data-step="0"]){gap:4px;--size:min(29vw,13svh)}
+ .meal .snack-nav button:before{width:30px}
+ .supper .meal .roundtable{padding-bottom:4%}
+ .meal .snack-nav{padding:4px 0}
+ .supper .meal .meal-note{font-size:13px}
+}
+@media(min-width:900px){
+ .friday.supper{padding:clamp(16px,8vh,96px) 12px}
+ .supper .meal,.supper .meal:not([data-step="0"]){grid-template-columns:1.24fr 1fr;max-width:1000px;--size:min(19vh,185px);gap:14px 46px}
+ .supper .meal .snack-nav{border-radius:20px}
+ .supper .meal .roundtable{grid-row:1/11;align-self:center}
+ .supper .meal h1{font-size:34px}
+}
+
+.meal .roundtable .oak{inset-inline:0;transform:scaleX(1.05)}
+.meal .roundtable[data-size="3"] .place:last-child .figure{width:var(--size)}
+.meal .snack-nav button{border-radius:0}
+body .panel .result button.primary,body .panel button.green,dialog button:is(.green,.primary){background:#ffda62;color:#092f29;border:none}
+body .picnic-home .gang button .face{max-width:100%}
+body .picnic-home .gang button :is(b,small){color:var(--ink)}
+body .picnic-home .gang .hungry small{color:#814211}
+body .picnic-home .panel,.panel.members,dialog,body .panel.cart{border-color:#daeade;background:#fff}
+body .intro .taste-link,.more-controls button{color:var(--green)}
+@media(min-width:366px) and (min-height:750px) and (max-width:899px){
+ body:has(.supper) header nav{height:60px}
+ .supper .meal[data-step="0"]{gap:clamp(10px,1.7svh,16px);--size:min(39vw,19svh,175px)}
+ .supper .meal .roundtable{padding-inline:7%}
+}
+@media(max-width:899px){
+ .meal .snack-nav{margin-top:3px}
+}
+
+.mealcard img{width:100%;max-height:56svh;object-fit:contain;display:block}
+.mealcard svg.face>g,.mealcard svg.face>circle{opacity:1}
+body .picnic-home .panel.members,body .picnic-home .panel.cart{padding:14px;border-radius:19px;border:1px solid var(--line)}
+body .picnic-home .panel .head{padding-bottom:5px}
+body .picnic-home .gang button .face{width:clamp(44px,13vw,78px);height:auto}
+body .picnic-home .gang button{border-radius:14px}
+body .picnic-home .gang button:hover{background:#f3faf5}
+body .picnic-home .panel button.primary{border-radius:14px;min-height:44px}
+body .intro .taste-link{font-weight:750}
+body :is(.lab,.bite-paper,.panel,dialog) :is(.pale,.quiet){color:#17483e}
+@media(max-width:680px){
+ body .picnic-home .panel.members,body .picnic-home .panel.cart{padding:9px}
+ .supper .meal h1{font-weight:1000;-webkit-text-stroke:.5px}
+}
+
+.meal .meal-user{position:static;clip-path:none;width:auto;height:auto;font-size:12px;font-weight:550;color:#52695e}
+.meal .meal-user:not(:first-child),.meal:not([data-step="0"]) .meal-user{display:none}
+@media(max-width:899px){.meal .meal-user:first-child{position:absolute;clip-path:inset(50%);height:1px;width:1px}}
+body .picnic-home .panel .quick-lab{display:none}
+body .picnic-home .panel .team-proof summary{display:block;text-align:center;cursor:pointer}
+body .picnic-home .panel .team-proof summary:after{content:" ⌄"}
+body .picnic-home .panel .team-proof[open] summary:after{content:" ⌃"}
+body .picnic-home .panel .team-proof summary::-webkit-details-marker{display:none}
+body .picnic-home .panel .team-proof{clear:both}
+@media(max-width:680px){
+ body .tools-main .week-button[data-do=card]{display:none}
+ body .tools-main .lab-open{display:none}
+ body main:has(.picnic-home) .tools-main button,body main:has(.picnic-home) .menu-more{font-size:14px;background:#e3f3e9;border-radius:12px;color:var(--green);min-height:42px}
+ body main:has(.picnic-home) .menu-more{justify-content:center;margin-top:6px}
+ body .picnic-home .team-proof summary{font-size:13px;color:#455f55}
+}
+dialog details>summary{cursor:pointer}
+dialog .choice small,dialog .note{font-size:13px}
+
+@media(max-width:850px){
+ body .picnic-home .gang button.fed small{font-size:0}
+ body .picnic-home .gang button.fed small .ico{width:14px;height:14px;color:#166749}
+ body .picnic-home .gang button.hungry small{font-size:11px}
+ body .picnic-home .panel.members{margin-bottom:8px}
+ body .picnic-home .team-proof summary{min-height:28px;padding:5px 0}
+ body .picnic-home .team-proof:not([open]){margin:0}
+ body .picnic-home .panel .trace{font-size:11px}
+ body .tools-main .week-button[data-do=card]{display:none}
+ body .picnic-home .panel .result h2{font-size:16px}
+}
