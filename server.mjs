@@ -9,7 +9,7 @@ const read=name=>readFileSync(new URL(name,import.meta.url),'utf8')
 const port=Number(process.env.PORT||4177)
 const origin=process.env.PUBLIC_ORIGIN?new URL(process.env.PUBLIC_ORIGIN).origin:'http://127.0.0.1:'+port
 export {origin}
-export const assets=['engine.js','view.js','app.js','art.js','card.js','style.css']
+export const assets=['engine.js','view.js','app.js','art.js','card.js','style.css','friends.webp','friends2.webp','snacks.webp','icons.webp','oak.webp']
 let pages=new Map()
 const key=x=>'/p/'+x.id
 const link=(path,t)=>'<a href="'+path+'">'+esc(t)+'</a>'
@@ -67,6 +67,7 @@ export function handler(req,res){
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; img-src 'self' blob:; frame-ancestors 'self'; base-uri 'none'; object-src 'none'"});res.end(data)}
  try{
   const path=new URL(req.url,origin).pathname
+  if(assets.includes(path.slice(1))&&path.endsWith('.webp'))return send(200,'image/webp',readFileSync(new URL('public'+path,import.meta.url)))
   if(assets.some(a=>path==='/'+a))return send(200,path.endsWith('.css')?'text/css':'text/javascript',read('public'+path))
   if(path==='/logo.svg'||path==='/share.svg')return send(200,'image/svg+xml',path==='/logo.svg'?logo:social)
   try{build()}catch{if(last)build('',{state:'invalid'});else return send(503,'text/html','<!doctype html><meta charset=utf-8><h1>아직 확인된 자료가 없어요.</h1><a href=\"/\">다시 확인</a>')}

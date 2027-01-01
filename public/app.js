@@ -2,7 +2,7 @@ import {questionCover} from './engine.js'
 import {demoSnacks,teamTable} from './view.js'
 import {snackWeek,welcome,previousGame,snackContrast} from './view.js'
 import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,coverage,basketPuzzle,savedComparison} from './engine.js'
-import {cardFacts,cardSVG,cardPNG} from './card.js'
+import {cardFacts,cardSVG,cardPNG,illustratedCard} from './card.js'
 import {icon,art,avatar,picnic,animals} from './art.js'
 import {view,esc,money,settlement,original,proof,btn,product,categories,selectPreference,preferenceRows,appRoot,pageHref,credit,weekPanel} from './view.js'
 const $=q=>document.querySelector(q),main=$('main'),dialog=$('dialog')
@@ -28,7 +28,7 @@ function render(start=false){
  showLastSnack()
 }
 function restore(){
- let start=!location.hash
+
  s=initial();historyStack=[]
  try{
   const saved=location.hash?decodeURIComponent(location.hash.slice(1)):(localStorage.getItem('hanip-v3')||localStorage.getItem('hanip-v2')||localStorage.getItem('hanip-v1'))
@@ -39,7 +39,6 @@ function restore(){
    const obj=migrate(raw,d)
    if(challenge)delete obj.quizWeek
    if(!valid(obj,d))throw Error()
-   start=false
    s=obj
    if(challenge&&week!==d.week)toast('측정 주차가 바뀌어 최신 바구니를 보여드려요.')
    else if(challenge)queueMicrotask(()=>laboratory(true))
@@ -52,7 +51,7 @@ function restore(){
   render()
   main.insertAdjacentHTML('afterbegin',welcome(d,s,snack,pair))
   history.replaceState(null,'',appRoot)
- }else render(start||(!location.hash&&params.get('start')==='table'))
+ }else render(!location.hash)
  const savedTeam=!location.hash&&readTeams()[0]
  if(savedTeam&&savedTeam.week<d.week){
   const note=document.createElement('button')
@@ -112,7 +111,7 @@ function member(i){
   </div>
   <div id="pet-list" class="pets" aria-label="캐릭터" hidden>${pets}</div>
   <div class="pref-title"><h3>먹고 싶은 간식</h3><div class="tally" aria-live="polite"></div></div>
-  <p class="pref-help">종류별로 하나씩 골라요. 별표를 누르면 필수가 바뀌어요.</p>
+  <p class="pref-help">종류별 하나씩 · 별표는 필수</p>
   <div class="flavors">${preferenceRows(d)}</div>
   <div class="pick-info"><span>${credit}</span><button type="button" aria-expanded="false" aria-controls="evidence-more">API 근거 ${icon('right')}</button></div>
   <div class="active-question"></div>
@@ -197,10 +196,10 @@ function item(id){
   '<p>'+esc(base.spec)+'</p><p class="note">'+(p.manual?'직접 입력한 가격으로 계산해요.':'일치하는 참가격 자료가 없어요. 한 묶음 가격과 수량을 입력하면 조합과 정산에 반영돼요.')+'</p>'
  modal(p.name,'<div class="hero">'+art(id)+'</div>'+details+(p.manual?'<p>직접 입력 · '+p.qty+p.unit+' / '+money(p.price)+'</p>':'')+
  (p.price?btn('add:'+id,inCart?'한 묶음 더 담기':'한 묶음 담기','green full'):'')+btn('price:'+id,'가격과 포장 수량 입력',p.price?'pale full':'green full')+(p.manual?btn('revert:'+id,'직접 입력 취소'+(!base.price&&inCart?' 및 바구니에서 빼기':''),'bad full'):'')+
- ('<h3>AI 답변에서 언급한 상품</h3>'+evidence+note+'<p>AI 답변의 상품명을 기준으로 판매 규격을 연결했어요. 해당 묶음이 직접 언급된 것은 아닐 수 있어요.</p><a href="'+pageHref('p/'+id)+'" target="_blank" rel="noopener">상품 근거 페이지 ↗</a>'))
+ ('<h3>AI 답변에서 언급한 상품</h3>'+evidence+note+'<p>AI 언급은 상품명 기준이에요. 판매 규격은 별도예요.</p><a href="'+pageHref('p/'+id)+'" target="_blank" rel="noopener">상품 근거 페이지 ↗</a>'))
 }
 function catalog(){
- modal('상품 담기','<p>참가격 조사 평균을 사용해요. 가격이 없는 상품은 직접 입력하면 담을 수 있어요.</p>'+products(d,s).map(p=>'<div class="choice">'+btn('item:'+p.id,art(p.id)+'<span><b>'+p.label+'</b><small>'+(p.price?p.qty+p.unit+' · '+money(p.price)+(p.manual?' *':''):'가격 입력 필요')+'</small></span>','line')+btn((p.price?'add:':'price:')+p.id,p.price?icon('plus'):'입력','pale',p.label+(p.price?' 추가':' 가격 입력'))+'</div>').join('')+note)
+ modal('상품 담기','<p>참가격 평균 · 가격이 없으면 직접 입력</p>'+products(d,s).map(p=>'<div class="choice">'+btn('item:'+p.id,art(p.id)+'<span><b>'+p.label+'</b><small>'+(p.price?p.qty+p.unit+' · '+money(p.price)+(p.manual?' *':''):'가격 입력 필요')+'</small></span>','line')+btn((p.price?'add:':'price:')+p.id,p.price?icon('plus'):'입력','pale',p.label+(p.price?' 추가':' 가격 입력'))+'</div>').join('')+note)
 }
 function gaps(){
  const a=analyze(d,s)
@@ -210,10 +209,10 @@ function gaps(){
    const t=d.topics[j]
    return '<h3>'+esc(name)+' · '+t.label+'</h3>'+proof(d,t)+items.map(p=>btn('price:'+p.id,art(p.id)+'<span><b>'+p.label+'</b><small>'+hit(t,p.id)+'</small></span>입력'+icon('right'),'line')).join('')
   })
-  modal('가격이 필요한 간식','<p>아직 참고가가 없는 상품이에요. 살 곳의 한 묶음 가격과 수량을 입력해 주세요.</p>'+sections.join('')+note+btn('budget','예산 바꾸기','pale full'))
+  modal('가격이 필요한 간식','<p>한 묶음의 가격과 수량을 입력하세요.</p>'+sections.join('')+note+btn('budget','예산 바꾸기','pale full'))
   return
  }
- modal('조합을 찾지 못했어요',alternative()+'<p>현재 예산으로 더 많은 취향을 담기 어려워요. 이름을 누르면 해당 상품과 가격 입력 방법을 볼 수 있어요.</p>'+s.people.map(([name,j],k)=>a.assigned[k]?'':btn('why:'+k,esc(name)+' · '+d.topics[j].label+icon('right'),'line')).join('')+btn('budget','예산 바꾸기','green full')+btn('catalog','상품 확인하기','pale full'))
+ modal('조합을 찾지 못했어요',alternative()+'<p>예산이 부족해요. 이름을 눌러 가격을 확인하세요.</p>'+s.people.map(([name,j],k)=>a.assigned[k]?'':btn('why:'+k,esc(name)+' · '+d.topics[j].label+icon('right'),'line')).join('')+btn('budget','예산 바꾸기','green full')+btn('catalog','상품 확인하기','pale full'))
 }
 function solve(){
  const a=analyze(d,s),opts=solutions(d,s)
@@ -227,12 +226,12 @@ function solve(){
    return '<div class="row reason"><b>'+esc(s.people[k][0])+' · '+(must?'필수':'희망')+' · '+why+'</b>'+proof(d,q)+'</div>'
   }).join('')
   return `<section class="option"><h3>${i?'한 묶음만 교체':'필수 반영'} · ${a.count}명 → ${o.count}명</h3>${o.wanted?'<p class="reward">희망 '+a.wishes+'개 → '+o.wishes+'개 · '+(o.total===a.total?'금액 동일':money(Math.abs(o.total-a.total))+(o.total>a.total?' 추가':' 절약'))+'</p>':''}${o.remove.length?'<p class="red">빼기　'+parts(o.remove)+'</p>':''}${o.add.length?'<p class="positive">담기　'+parts(o.add)+'</p>':''}<strong>${money(a.total)} → ${money(o.total)}</strong>${people?'<p class="credit">'+credit+'</p>'+people:''}${btn('apply:'+i,'이 조합으로 변경','green full')}</section>`
- }).join('')+alternative(opts[0])+(missingPrices(d,s).length?btn('gaps','다른 팀원의 간식 가격 입력','pale full'):'')+note+'<p>필수를 받는 인원을 먼저 늘리고, 같은 인원이면 희망을 더 많이 담아요. 그다음 기존 배정과 변경 수를 고려해요.</p>')
+ }).join('')+alternative(opts[0])+(missingPrices(d,s).length?btn('gaps','다른 팀원의 간식 가격 입력','pale full'):'')+note+'<details><summary>조합 기준</summary>필수 인원, 희망 개수, 기존 배정과 변경 수 순으로 비교해요.</details>')
 }
 function prices(){
  const a=analyze(d,s)
  const fields=a.goods.map(p=>'<section class="price-line"><div><b>'+p.label+'</b><small>'+s.cart[p.id]+'묶음 · '+(p.manual?'직접 입력':'참가격 평균')+'</small></div>'+field(p.id+'price','묶음 가격(원)',p.price,999999,true)+field(p.id+'qty','수량('+p.unit+')',p.qty,2000,true)+'</section>').join('')
- form('실제 구매가로 계산하기','<p>한 묶음의 가격과 낱개 수를 적어 주세요. 수량은 나눠 먹을 수 있는 단위로 입력하세요.</p>'+fields+'<div class="recalc" aria-live="polite"></div>',entries=>change(v=>{
+ form('실제 구매가로 계산하기','<p>한 묶음 기준으로 입력하세요.</p>'+fields+'<div class="recalc" aria-live="polite"></div>',entries=>change(v=>{
   for(const p of a.goods){
    const price=+entries[p.id+'price'],qty=+entries[p.id+'qty']
    if(p.price!==price||p.qty!==qty)setPrice(v,p.id,price,qty)
@@ -248,7 +247,7 @@ function prices(){
 }
 function bill(){
  const {lines,total,text}=settlement(d,s)
- modal('나누고 정산하기',(s.binExample&&s.cart.bin?'<p class="reward">빈츠 한 묶음은 예시 가격 4,200원이에요. 정산 전 구매가를 확인하세요.</p>':'')+'<p>상품마다 취향이 맞는 사람끼리 나눈 예시예요. 주인이 없는 상품은 공용으로 남겨요.</p>'+lines.map(([name,cost,units])=>'<div class="row"><b>'+esc(name)+'</b><strong>'+cost+'</strong><small>'+esc(units)+'</small></div>').join('')+'<h3>총 '+money(total)+'</h3>'+btn('copy','정산 내역 복사','green full')+'<small>사람별 분담금과 상품별 수량·금액을 복사해요.</small><textarea hidden aria-label="정산 내역" data-settlement></textarea>')
+ modal('나누고 정산하기',(s.binExample&&s.cart.bin?'<p class="reward">빈츠 한 묶음은 예시 가격 4,200원이에요. 정산 전 구매가를 확인하세요.</p>':'')+'<p>취향별 분담 예시 · 미배정 상품은 공용</p>'+lines.map(([name,cost,units])=>'<div class="row"><b>'+esc(name)+'</b><strong>'+cost+'</strong><small>'+esc(units)+'</small></div>').join('')+'<h3>총 '+money(total)+'</h3>'+btn('copy','정산 내역 복사','green full')+'<small>사람별 분담금과 상품별 수량·금액을 복사해요.</small><textarea hidden aria-label="정산 내역" data-settlement></textarea>')
  $('textarea').value=text
 }
 function alternative(best){
@@ -308,7 +307,7 @@ function library(){
   const {week,basket}=record
   return '<div class="row"><b>'+esc(basket.title)+'</b><small>저장 '+esc(week)+' · 예산 '+money(basket.budget)+'</small><p>'+basket.people.map(p=>esc(p[0])).join(' · ')+'</p><p>'+savedComparison(d,basket,record)+'</p>'+compareSaved(basket)+'<div class="tools">'+btn('load:'+i,'이 바구니 다시 쓰기','pale')+btn('team:'+i,'팀과 예산만','pale')+btn('forget:'+i,'목록에서 삭제','quiet')+'</div></div>'
  }).join('')
- modal('내 팀','<p>이 기기에 최근 5개까지 보관해요. 다음 측정 자료가 반영되면 저장 당시와 두 주 연속 충족 인원을 비교해요. 직접 입력한 가격은 전체 열기에서만 유지돼요.</p>'+btn('bookmark','현재 팀과 바구니 보관','green full')+'<h3>보관한 바구니</h3>'+(entries||'<p>아직 보관한 팀이 없어요.</p>')+btn('week','이번 주 근거 확인','quiet full'))
+ modal('내 팀','<p>이 기기에 최근 5개 저장 · 가격은 바구니에만 저장</p>'+btn('bookmark','현재 팀과 바구니 보관','green full')+'<h3>보관한 바구니</h3>'+(entries||'<p>아직 보관한 팀이 없어요.</p>')+btn('week','이번 주 근거 확인','quiet full'))
 }
 function share(){
  modal('바구니 공유하기',(fortnight(d,s).past?btn('card','이름 없이 결과 카드 공유','pale full')+'<h3>바구니 링크</h3>':'')+'<p>링크에 팀원 이름, 취향, 바구니와 직접 입력한 가격이 포함돼요. 공유한 시점의 사본이 열립니다.</p><p>로컬 주소로 공유하면 같은 컴퓨터에서만 열려요.</p><textarea readonly aria-label="공유 링크"></textarea>'+btn('copy',icon('link')+'링크 복사','green full'))
@@ -351,7 +350,7 @@ document.addEventListener('click',e=>{
    experiment(welcome(d,s,id),'[aria-pressed=true]')
  },
  switchQuestion:()=>experiment(welcome(d,s,b.dataset.do.split(':')[2],i),'[aria-pressed=true]'),
- oldGame:()=>experiment(previousGame(d,s)||welcome(d,s),'.shake-now'),openTeam:()=>{dialog.close();render()},openCart:()=>render(),shakeNow:()=>laboratory(false,true),coverage:showCoverage,more:()=>modal("바구니 더보기",'<div class="more-controls">'+$(".under").innerHTML+'</div>'+$(".insight details").outerHTML+'<div class="more-source">'+$("footer").innerHTML+'</div>'),lab:laboratory,fortnight:()=>twoWeeks(s),keepPair,
+ oldGame:()=>experiment(previousGame(d,s)||welcome(d,s),'.shake-now'),openTeam:()=>{dialog.close();render()},openCart:()=>render(),shakeNow:()=>laboratory(false,true),coverage:showCoverage,more:()=>modal("바구니 더보기",'<div class="more-controls">'+btn('lab','바구니 흔들기','quiet')+btn('card','결과 카드','quiet')+$(".under").innerHTML+'</div>'+$(".insight details").outerHTML+'<div class="more-source">'+$("footer").innerHTML+'</div>'),lab:laboratory,fortnight:()=>twoWeeks(s),keepPair,
  card:()=>showCard(s,false),'pair-card':()=>showCard(pairDraft,true),
  'pair-price':()=>pairPrice(id),'back-pair':()=>twoWeeks(pairDraft),
  prices,defaults:()=>change(v=>restorePrices(v,d)),dismiss:()=>change(v=>delete v.pending[id]),week:showWeek,library,bookmark,cheapest,load:()=>loadTeam(i,false),team:()=>loadTeam(i,true),
@@ -444,7 +443,7 @@ async function showCard(basket,fromPanel){
  const result=fortnight(d,basket,true)
  const facts=cardFacts(d,basket,result,appliedOrders.get(basket))
  if(!facts)return showWeek()
- const svg=cardSVG(facts)
+ const svg=await illustratedCard(cardSVG(facts))
  const refs=[...new Set(basket.people.map(p=>p[1]))].map(j=>proof(d,d.topics[j])).join('')
  const action=fromPanel?btn('back-pair','조합으로 돌아가기','quiet'):btn('fortnight',result.both?'두 주 배정 확인':'최근 조합 찾기','quiet')
  modal('결과 카드 공유',
@@ -523,7 +522,7 @@ function laboratory(friend=false,instant=false){
  '<div class="lab-fact"></div><details><summary>다른 AI 직접 빼기</summary><div class="lab-models">'+pick(models.map(model),'model')+'</div></details>'+
  price+(coverage(d)?btn('coverage','전체 취향 조합 비교','quiet full'):'')+'<div class="lab-credit">'+credit+' · '+days[0]+' / '+days[1]+'</div>'+
  '<details><summary>42가지 경우 비교 · 질문 근거</summary>'+table+
- '<p>두 주 각각 AI 1곳 또는 2곳을 제외했을 때 모두에게 배정된 횟수예요. 만족 확률은 아니에요.</p>'+
+ '<p>AI 1~2곳 제외 후 전원 배정 횟수 · 확률 아님</p>'+
  (q?'<p>가격 상한은 '+esc(rows[0].label)+' 총액과 예산을 모두 넘지 않는 한 묶음 가격이에요. 수량을 바꾸면 달라져요.</p>':'')+
  story+s.people.map(([,j])=>proof(d,d.topics[j])).join('')+'</details></div>')
  const root=$('.lab')
@@ -661,7 +660,7 @@ function mealPurchase(ids){
   const need=ids.filter(id=>id===p.id).length
   return '<fieldset><legend>'+esc(p.label)+' · '+need+'명</legend>'+(p.price?money(p.price)+' / '+p.qty+p.unit:field(p.id,'한 묶음 가격 (원)','',999999,true)+field(p.id+'Qty','한 묶음 수량',p.qty,2000,true))+'</fieldset>'
  })
- form('선택한 과자 담기','<p>한 사람당 한 개씩, 현재 담긴 수량에서 부족한 묶음만 추가해요. 팀 취향과 정산은 기존 설정을 유지해요.</p>'+rows.join(''),v=>{
+ form('선택한 과자 담기','<p>1인 1개 기준 · 부족한 묶음만 추가</p>'+rows.join(''),v=>{
   const next=structuredClone(s)
   for(const p of goods){
    if(!p.price)setPrice(next,p.id,+v[p.id],+v[p.id+'Qty'])
@@ -689,12 +688,15 @@ async function mealCard(ids,isExample){
  <text x="270" y="528" font-weight="bold" font-size="17">${r.path.map(t=>esc(t.label)).join(' + ')}</text>
  <text x="218" y="570" font-size="16">AI 한 곳 이상이 언급한 과자 기준</text><text x="218" y="627" font-size="16">snhkkyn.github.io/hanip/</text>
  <text x="218" y="598" font-size="16">출처: GenRank.com · ${esc(d.week)}</text></g>${receiptQR}</svg>`
- modal('이름 없는 결과 카드','<div class="mealcard">'+svg+'</div><p>이미지를 만드는 중이에요.</p>')
+ modal('간식 영수증','<div class="mealcard">'+svg+'</div><p>이미지를 만드는 중이에요.</p>')
  const target=dialog.querySelector('.mealcard')
  try{
-  const blob=await cardPNG(svg)
+  const blob=await cardPNG(await illustratedCard(svg))
   if(!target.isConnected||!dialog.open)return
   const url=URL.createObjectURL(blob)
+  const preview=new Image()
+  preview.src=url;preview.alt='우리 팀 간식 영수증'
+  target.replaceChildren(preview)
   target.nextElementSibling.innerHTML='<a class="green full" download="hanip-team.png" href="'+url+'">카드 이미지 저장</a>'
   releaseCard=()=>{URL.revokeObjectURL(url);releaseCard=null}
   if(navigator.canShare?.({files:[new File([blob],'hanip.png',{type:'image/png'})]})){

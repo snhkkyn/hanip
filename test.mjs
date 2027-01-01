@@ -17,7 +17,11 @@ test('GitHub Pages의 모든 HTML은 첫 응답에 본문, 출처, 고유 주소
  const files=staticSite()
  const pages=[...files.keys()].filter(k=>k.endsWith('/index.html')||k==='index.html')
  assert.equal(pages.length,31)
- assert.equal(files.size,41)
+ assert.equal(files.size,46)
+ for(const image of ['friends','friends2','oak','snacks','icons']){
+  assert.equal(files.get(image+'.webp').toString('ascii',8,12),'WEBP')
+ }
+ for(const ref of files.get('style.css').toString().matchAll(/url\(([\w.-]+\.webp)\)/g))assert.ok(files.has(ref[1]))
  assert.ok(files.has('card.js'))
  assert.ok(files.has('.nojekyll'))
  assert.ok(files.get('share.png').length>1000)
@@ -168,7 +172,7 @@ test('팀원과 바구니 이름 변경 시 상태가 저장 형식을 통과하
  const html=view(d,restored)
  assert.match(html,/금요일 간식/)
  assert.match(html,/보리 이름과 취향 수정/)
- assert.match(html,/보리<\/em> 님의 필수/)
+ assert.match(html,/보리<\/em> · 필수 간식 누락/)
  assert.doesNotMatch(html,/지우/)
  assert.equal(solutions(d,restored)[0].count,4)
 })

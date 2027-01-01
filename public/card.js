@@ -64,3 +64,31 @@ export async function cardPNG(svg){
   return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('PNG 생성 실패')),'image/png'))
  }finally{URL.revokeObjectURL(url)}
 }
+
+// Embed only each selected character so downloaded cards also work offline.
+export async function illustratedCard(svg){
+ try{
+  const doc=new DOMParser().parseFromString(svg,'image/svg+xml')
+  const sheets=new Map()
+  for(const face of doc.querySelectorAll('[data-animal]')){
+   const n=Number(face.getAttribute('data-animal')),file=n<4?'friends.webp':'friends2.webp'
+   if(!sheets.has(file)){
+    const image=new Image()
+    image.src=new URL(file,import.meta.url).href
+    await image.decode()
+    sheets.set(file,image)
+   }
+   const sheet=sheets.get(file),w=sheet.naturalWidth/2,h=sheet.naturalHeight/2
+   const canvas=document.createElement('canvas')
+   canvas.width=canvas.height=220
+   canvas.getContext('2d').drawImage(sheet,n%2*w,Math.floor(n%4/2)*h,w,h,0,0,220,220)
+   const image=doc.createElementNS('http://www.w3.org/2000/svg','image')
+   image.setAttribute('width','74');image.setAttribute('height','72');image.setAttribute('x','3')
+   image.setAttribute('href',canvas.toDataURL('image/png'))
+   face.querySelectorAll(':scope > circle,:scope > g').forEach(el=>el.remove())
+   face.prepend(image)
+   face.removeAttribute('data-animal')
+  }
+  return new XMLSerializer().serializeToString(doc)
+ }catch{return svg}
+}
