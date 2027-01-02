@@ -907,3 +907,16 @@ test('AI 생존 실험은 제외 순서, 동률, 바뀐 질문, 최소 제외 �
  assert.equal(survival(d,s,[m[2],m[2],'unknown']).first.length,2)
  assert.equal(survival(d,s,[m[2],m[2],'unknown']).order.length,1)
 })
+
+import {firstCounts} from './public/engine.js'
+test('전체 순서에서 단독, 공동, 유지 판정이 중복되지 않는다',()=>{
+ const r=survival(d,trialBasket(d,initial(),true))
+ const a=firstCounts(r)
+ assert.deepEqual(a.rows.map(x=>x.solo),[444,0,0,180])
+ assert.equal(a.ties,96)
+ for(const x of a.rows.filter(x=>x.example))assert.deepEqual(survival(d,trialBasket(d,initial(),true),x.example).first.map(y=>y.i),[x.i])
+ assert.equal(a.total,720)
+ assert.equal(a.rows.reduce((n,x)=>n+x.solo,a.ties+a.none),720)
+ const b=firstCounts({models:[1,2],seats:[[],[1],[1]].map(sources=>({sources}))})
+ assert.deepEqual([b.rows.length,b.ties,b.none],[2,1,1])
+})

@@ -1,5 +1,5 @@
 import {serviceNames} from './view.js'
-import {survival,plateTest,candidates,questionCover,fillSnacks,snackDemand} from './engine.js'
+import {firstCounts,survival,plateTest,candidates,questionCover,fillSnacks,snackDemand} from './engine.js'
 import {onePage,trialBasket} from './view.js'
 import {snackWeek,welcome,previousGame,snackContrast} from './view.js'
 import {initial,valid,analyze,products,solutions,missingPrices,migrate,setPrice,restorePrices,match,weekly,minimum,picks,fortnight,lab,coverage,basketPuzzle,savedComparison} from './engine.js'
@@ -401,6 +401,8 @@ document.addEventListener('click',e=>{
  }
  const actions={play:()=>startRound(),leaveGame:()=>{game=null;render(true)},
   dropAI:()=>{game.order.push(game.result.models[i]);paintRound()},
+  inspectOdds:()=>inspectOdds(),
+  replayOdds:()=>{game.order=game.counts.rows.find(x=>x.i===i).example;document.querySelector('dialog[open]').close();paintRound()},
   flipAI:()=>{game.flip=!game.flip;paintRound()},
   shareRound:()=>shareRound(),roundOrder:()=>{game=null;phase='order';render(true)},
   roundCompare:()=>{game=null;render(true);stepTo('first')},
@@ -834,7 +836,7 @@ function paintRound(){
  const just=r.seats.filter(x=>x.out===round&&round)
  const source=r.first[0]||r.alive[0]||r.seats[0]
  const label=r=>product(d,s,r.id).label
- const evidence='<div class="round-ref">'+original(source.t,d.week)+'</div>'
+ const evidence='<div class="round-ref">'+credit+' · '+original(source.t,d.week)+'</div>'
  title.textContent=predicting?'첫 빈 접시를 맞혀 보세요':done?'마지막까지 남은 간식':round?aiName(r.order.at(-1))+' 제외':'어느 AI부터 뺄까요?'
  page.querySelectorAll('.roundtable .place').forEach((b,i)=>{
   const x=r.seats.find(q=>q.i===i)
@@ -859,14 +861,18 @@ function paintRound(){
   const names=r.alive.length?rowNames(r.alive):'남은 접시 없음'
   const prev=base.seats.filter(x=>x.then?.length&&!x.now.length)
   const protectedRows=base.seats.filter(x=>x.then?.length&&x.now.length)
+  const a=game.counts=firstCounts(r)
+  const shown=a.pair||a.rows.slice().sort((x,y)=>y.solo-x.solo).slice(0,2)
+  const fact=(a.pair?'둘 다 '+shown[0].sources.length+'곳 언급 · ':'')+'단독 첫 빈 접시 / '+a.total+'가지 순서'
   const compare=r.shift?btn('flipAI',game.flip?'원래 질문으로 되돌리기':esc(r.shift.b.label)+'로 다시 판정','meal-main'):''
   body='<p>'+esc(aiName(r.left[0]))+'만 남기면 · '+esc(names)+'</p>'+
    '<div class="verdict">'+esc(r.first.length?first:'추가로 빈 접시 없음')+' · '+(hit?'예측 적중':'내 예측 '+esc(s.people[game.pick][0]))+'</div>'+
    (game.flip?'<small>질문 변경 전 첫 빈 접시 · '+esc(rowNames(base.first))+'<br>시작부터 미언급 · '+esc(rowNames(r.seats.filter(x=>x.out===0)))+'</small>':'')+
-   '<div class="round-stat">전부 비우려면 최소 '+r.minimum+'곳 제외<br>가장 많이 남기는 AI · '+(r.best.length?esc(aiName(r.best[0].m))+(r.best.length>1?' 외 '+(r.best.length-1)+'곳':'')+' ('+r.best[0].n+'명)':'없음')+'</div>'+
+   btn('inspectOdds',esc(fact)+'<br><strong>'+esc(shown.map(x=>x.name+' '+x.solo+'회').join(' · '))+'  〉</strong>','odds')+
    compare+
    '<div class="round-tools">'+btn('shareRound','결과 공유')+btn('play','다시 예측')+btn('roundOrder','주문·정산')+'</div>'+
-   '<details><summary>순서와 근거 · 지난주 비교</summary><div>제외 순서 · '+esc(r.order.map(aiName).join(' → '))+'</div>'+
+   '<details><summary>순서와 근거 · 지난주 비교</summary><div class="round-stat">전부 비우려면 최소 '+r.minimum+'곳 제외<br>가장 많이 남기는 AI · '+(r.best.length?esc(aiName(r.best[0].m))+(r.best.length>1?' 외 '+(r.best.length-1)+'곳':'')+' ('+r.best[0].n+'명)':'없음')+'</div>'+
+   '<div>제외 순서 · '+esc(r.order.map(aiName).join(' → '))+'</div>'+
    '<div>가장 많이 남기는 AI · '+esc(r.best.map(x=>aiName(x.m)).join(', ')||'없음')+'</div>'+
    (r.shift?'<div>질문 변경 · '+original(r.shift.a,d.week)+' → '+original(r.shift.b,d.week)+'</div>':'')+
    r.seats.map(x=>'<div>'+esc(x.name)+' · '+esc(label(x))+' · '+(x.out===0?'시작부터 없음':x.out?x.out+'번째 제외 때 사라짐':'끝까지 남음')+'<br>'+original(x.t,d.week)+' · '+esc(x.sources.map(aiName).join(', ')||'언급 없음')+'</div>').join('')+
@@ -880,9 +886,20 @@ function roundEvidence(i){
  if(!x)return toast('현재 질문 자료가 없어요.')
  modal(esc(x.name)+'의 접시','<p>'+esc(product(d,s,x.id).label)+' · 남은 언급 '+x.live.length+'곳</p>'+original(x.t,d.week)+'<p>'+esc(x.sources.map(m=>aiName(m)+(game.order.includes(m)?' (제외)':'')).join(' · ')||'언급 없음')+'</p>'+credit)
 }
+
+function inspectOdds(){
+ const {rows,total,ties,none,pair}=game.counts
+ const list=[...new Set([...(pair||[]),...rows])]
+ const reason=list.map(x=>{
+  const y=rows.find(y=>y!==x&&y.sources.every(m=>x.sources.includes(m)))
+  return y?x.name+'의 언급이 다 사라지면 '+y.name+'의 언급도 남지 않아요. 그래서 '+x.name+' 혼자 먼저 빌 수 없어요.':''
+ }).find(Boolean)
+ modal('누가 혼자 먼저 빌까요?', '<p>'+esc(reason||'각 상품을 언급한 마지막 AI가 빠지는 순간을 비교해요.')+'</p><small>한 곳을 남기는 전체 '+total+'가지 순서 · 공동 첫 탈락 '+ties+'회 · 전원 유지 '+none+'회<br>시작부터 언급이 없는 접시는 제외해요.</small>'+
+ list.map(x=>'<section class="proof"><b>'+esc(x.name+' · '+product(d,s,x.id).label)+' · '+x.solo+'회</b><br>'+esc(x.sources.map(aiName).join(', '))+'<br>'+original(x.t,d.week)+(x.example?btn('replayOdds:'+x.i,'이 순서로 확인','green'):'')+'</section>').join('')+credit)
+}
 function shareRound(){
  const r=game.result
  const snacks=rows=>rows.map(x=>product(d,s,x.id).label).join(', ')||'없음'
- const text=['한입만 · AI 간식 생존 실험',d.week+' 측정',game.flip?'질문 변경 · '+r.shift.b.label:'원래 질문','제외 순서 · '+r.order.map(aiName).join(' → '),'첫 빈 접시 · '+snacks(r.first),aiName(r.left[0])+'만 남기면 · '+snacks(r.alive),'모든 접시가 비려면 최소 '+r.minimum+'곳 제외','출처: GenRank.com','https://snhkkyn.github.io/hanip/?start=survival'].join('\n')
+ const text=['한입만 · AI 간식 생존 실험',d.week+' 측정',game.flip?'질문 변경 · '+r.shift.b.label:'원래 질문','제외 순서 · '+r.order.map(aiName).join(' → '),'첫 빈 접시 · '+snacks(r.first),aiName(r.left[0])+'만 남기면 · '+snacks(r.alive),'모든 접시가 비려면 최소 '+r.minimum+'곳 제외','단독 첫 빈 접시 / '+game.counts.total+'가지 순서',...game.counts.rows.map(x=>snacks([x])+' '+x.solo+'회'),'공동 '+game.counts.ties+'회 · 전원 유지 '+game.counts.none+'회','출처: GenRank.com','https://snhkkyn.github.io/hanip/?start=survival'].join('\n')
  modal('실험 결과 공유','<p>이름과 가격은 포함하지 않아요.</p><textarea aria-label="실험 결과" rows="9" readonly>'+esc(text)+'</textarea>'+btn('copy','결과 복사','green full'))
 }

@@ -1497,3 +1497,10 @@ dialog .choice small,dialog .note{font-size:13px}
  .direct .game-panel .round-tools{margin:4px auto}
  .direct .game-panel .verdict{margin:2px 0}
 }
+
+.direct .game-panel .odds{width:100%;background:#e5f4ed;color:#174b3b;border:0;border-radius:14px;padding:7px 4px;font-size:13px;line-height:1.55}
+.odds strong{font-size:16px}
+.proof{padding:10px 0;border-bottom:1px solid #ddd;font-size:14px;line-height:1.6}
+.proof button{display:block;padding:8px 14px;margin-top:5px}
+
+.direct .game-panel button.odds{display:block;word-break:keep-all;overflow-wrap:anywhere}

@@ -578,3 +578,26 @@ export function survival(d,s,removed=[],flip=false){
  return {models,order,left,seats,shift,first:seats.filter(r=>r.out===first),alive:seats.filter(r=>r.live.length),
   minimum:new Set(seats.flatMap(r=>r.sources)).size,best:ranking.filter(r=>r.n===ranking[0].n&&r.n),last}
 }
+
+export function firstCounts({models,seats}){
+ const rows=seats.filter(x=>x.sources.length).map(x=>({...x,solo:0}))
+ let total=0,ties=0,none=0
+ function visit(left,order,first){
+  if(left.length<=1){
+   total++
+   if(!first)none++
+   else if(first.length>1)ties++
+   else {first[0].solo++;first[0].example??=order}
+   return
+  }
+  for(const m of left){
+   const next=left.filter(v=>v!==m)
+   const lost=first||rows.filter(x=>!x.sources.some(v=>next.includes(v)))
+   visit(next,[...order,m],lost.length?lost:null)
+  }
+ }
+ visit(models,[],null)
+ const pair=rows.flatMap((x,i)=>rows.slice(i+1).filter(y=>x.sources.length===y.sources.length&&x.solo!==y.solo).map(y=>[x,y]))
+ .sort(([a,b],[c,d])=>Math.abs(d.solo-c.solo)-Math.abs(b.solo-a.solo))[0]
+ return {rows,total,ties,none,pair}
+}
