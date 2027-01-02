@@ -1,6 +1,6 @@
 # 한입만 · AI 간식 생존 실험
 
-[바로 체험하기](https://snhkkyn.github.io/hanip/?start=survival) · [모바일 시연 GIF](examples/meal-demo.gif) · [상품별 근거](https://snhkkyn.github.io/hanip/guide/)
+[바로 체험하기](https://snhkkyn.github.io/hanip/?start=survival) · [시연 영상 보기 · 720가지 순서](https://youtu.be/T2tvRiTkhp0) · [모바일 시연 GIF](examples/meal-demo.gif) · [상품별 근거](https://snhkkyn.github.io/hanip/guide/)
 
 **AI 답변을 하나씩 빼면 누구의 접시가 먼저 빌까요?** 금요일 간식을 주문하기 전, 팀원들이 첫 빈 접시를 예측하고 제외할 AI를 직접 고릅니다. 개인별 질문에 남은 서비스 중 한 곳이라도 선택한 상품을 언급하면 접시가 유지됩니다. 언급은 선호나 품질을 뜻하지 않습니다.
 
